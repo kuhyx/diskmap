@@ -7,6 +7,10 @@ and deletes what you select (to the Trash by default).
 
 ## Build and run
 
+Quick start: `./run.sh` installs what's missing (Go to `~/.local/go`,
+`xdg-utils` through your package manager), builds `./diskmap` and opens the
+UI. Any flags are passed through, e.g. `./run.sh --root ~/Downloads`.
+
 Needs Go 1.27+. No other dependencies (stdlib only, UI is embedded).
 
 ```sh
