@@ -1,126 +1,191 @@
-# diskmap
+# `diskmap` maps what fills your disks
 
-A fast [QDirStat](https://github.com/shundhammer/qdirstat) alternative with no
-Qt: one static Go binary that scans your disks in parallel and opens a web UI
-on `127.0.0.1`. The UI lists the biggest folders and files, draws a treemap,
-and deletes what you select (to the Trash by default).
+`diskmap` runs fast and does the same job as [QDirStat](https://github.com/shundhammer/qdirstat).
+It needs no Qt.
+The build makes one `static` Go file.
+That file scans your disks with lots of threads at once.
+Then it serves a web UI on `127.0.0.1`.
+The UI lists the folders and files that take the most space.
+It also draws a treemap.
+It deletes the paths you pick.
+By default it moves them to the Trash.
 
-## Build and run
+## These steps build and run the tool
 
-Quick start: `./run.sh` installs what's missing (Go to `~/.local/go`,
-`xdg-utils` through your package manager), builds `./diskmap` and opens the
-UI. Any flags are passed through, e.g. `./run.sh --root ~/Downloads`.
+The `./run.sh` script gives you a quick start.
+It installs the parts that you lack.
+It puts Go in the `~/.local/go` folder.
+It gets `xdg-utils` through your package tool.
+Then it builds `./diskmap` and starts the UI.
+It hands each flag on to the tool, as in `./run.sh --root ~/Downloads`.
 
-Needs Go 1.27+. No other dependencies (stdlib only, UI is embedded).
+The build needs `Go 1.27+`.
+It needs no more code than the `stdlib`.
+The file holds the UI too.
 
 ```sh
 go build -o ~/.local/bin/diskmap .
-diskmap                       # scans / and /home, opens a browser tab
-diskmap --root ~/Downloads    # scan one folder
+diskmap                       # this scans the / and /home trees and starts a browser tab
+diskmap --root ~/Downloads    # this scans one folder
 ```
 
-`diskmap` prints the URL (`http://127.0.0.1:<port>/`) and opens it with
-`xdg-open`. Stop it with Ctrl-C.
+`diskmap` prints the URL, `http://127.0.0.1:<port>/`, and hands it to `xdg-open`.
+You stop it with `Ctrl-C`.
 
-## Flags
+## These flags change what the tool does
 
-| Flag | Default | Meaning |
-| --- | --- | --- |
-| `--root DIR` | `/` and `/home` | Directory to scan. Repeat for more. A root that another root's walk reaches anyway (e.g. `/home` on the same filesystem as `/`) is scanned once. |
-| `--cross` | off | Also enter other mounted filesystems. Pseudo filesystems (proc, sysfs, devtmpfs, tmpfs, cgroup, overlay, ...) are always skipped. |
-| `--port N` | `0` (any free) | Port on 127.0.0.1. |
-| `--no-browser` | off | Do not open a browser tab. |
-| `--scan-only` | off | Scan, print stats as JSON, exit (for benchmarks). `--top N` adds each root's N biggest entries. |
-| `--selftest` | off | Scan a temp fixture through the HTTP API and trash a temp file; exits non-zero on failure. |
+- `--root DIR` sets the folder to scan.
+- By default the tool scans `/` and `/home`.
+- You can pass `--root` more than once to scan more folders.
+- Two roots may meet: the walk of one root may reach the next root.
+- The tool scans that root just once.
+- So the tool scans `/home` one time when it shares the filesystem of `/`.
+- `--cross` lets the tool walk into more filesystems that you mount.
+- The tool leaves `--cross` off by default.
+- The tool always skips fake filesystems, like `proc`, `sysfs`, `devtmpfs`, `tmpfs`, `cgroup`, and `overlay`.
+- `--port N` sets the port on `127.0.0.1`.
+- The port `0` by default lets the tool pick any free port.
+- `--no-browser` keeps the browser tab shut.
+- The tool leaves `--no-browser` off by default.
+- `--scan-only` makes the tool scan, print stats as JSON, and exit.
+- That flag serves speed tests, and the tool leaves it off by default.
+- `--top N` adds the top `N` paths by size of each root to that JSON.
+- `--selftest` scans a test tree through the HTTP API.
+- That flag also moves a `temp` file to the Trash.
+- On a fail, `--selftest` gives an exit code that is not `0`.
+- The tool leaves `--selftest` off by default.
 
-## Using the UI
+## The UI shows these parts
 
-- **Header:** up button, breadcrumb (click any part), scan progress (files,
-  bytes, time; a spinner turns into a check mark when done).
-- **List (left):** the current folder's entries, biggest first, with size,
-  a size bar and the entry count. Click a folder to open it; click a file or
-  its checkbox to select it.
-- **Treemap (right):** rectangles sized by disk usage, three levels deep,
-  colored by file extension. Hover shows path and size; click a folder to
-  open it; Ctrl-click selects.
-- **Delete:** with items selected, the header shows their count, total size
-  and a delete button. It opens a confirm step listing every path and the
-  total.
-  - The amber trash button moves them to the Trash.
-  - The red flame button deletes permanently. It needs a second press: the
-    first press turns the dialog red and hides the trash button.
-  - The close button cancels; nothing is touched.
-  - Afterwards a result list marks each path ✓ or ⚠ with the error. One
-    failure never stops the other items. The tree updates from disk.
-  - **Root-owned paths:** when an item fails with permission denied, the
-    dialog turns red and shows a shield: the path, a red trash-can-with-X
-    (permanent, no undo) and, if pacman owns the path or a direct child, a
-    warning triangle (prefer `pacman -R`). The shield button runs
-    `pkexec /usr/bin/rm -rf --one-file-system -- <path>`, so polkit asks for
-    your password. Dismissing that prompt or the dialog changes nothing.
-    diskmap itself never runs as root and never falls back to sudo.
+- The top bar shows an up button and the path of the shown folder.
+- You can click each part of that path.
+- The top bar also shows the scan state: files, bytes, and time.
+- A check mark takes the place of a spin wheel when the scan ends.
+- The list on the left shows the files and folders in the shown folder.
+- It puts the ones with the most bytes first.
+- It shows the size, a size bar, and the path count for each one.
+- You click a folder to see what it holds.
+- You click a file or its check box to pick it.
+- The treemap on the right draws a box for each path.
+- Each box gets a size that fits the disk use of its path.
+- The treemap shows three steps of depth.
+- The tool paints each box by its file `extension`.
+- When you point at a box, the UI shows its path and size.
+- You click a folder in the treemap to see what it holds.
+- A `Ctrl-click` on a box picks it.
+- When you pick paths, the top bar shows their count and their full size.
+- It also shows a delete button.
+- That button brings up a check step that lists each path and the sum.
+  - The `amber` trash button moves the paths to the Trash.
+  - The red flame button deletes them for good.
+  - You have to press that button twice.
+  - The first press turns the box red and hides the trash button.
+  - The close button stops the step, and it leaves all files as they were.
+  - Then a list marks each path with `✓`, or with `⚠` and the error.
+  - One fail never stops the rest.
+  - The tree then reads the new state from disk.
+  - Root owns some paths, so the delete fails with `permission denied`.
+  - Then the box turns red and shows a shield.
+  - The shield shows the path and a red trash can with a cross.
+  - That button deletes for good, and you can't get the files back.
+  - The `pacman` tool may own the path or a child right in it.
+  - Then the shield also shows a `⚠` sign that tells you to use `pacman -R`.
+  - The shield button runs this `pkexec` command:
 
-## Trash vs permanent
+    ```sh
+    pkexec /usr/bin/rm -rf --one-file-system -- <path>
+    ```
+  - So `polkit` asks you for your password.
+  - You may close that prompt or the box.
+  - The tool then leaves all files as is.
+  - `diskmap` never runs its own code as root.
+  - It never calls `sudo` when a step fails.
 
-- **Trash (default):** follows the freedesktop.org Trash spec, so file
-  managers can restore the items. Same filesystem as your home:
-  `~/.local/share/Trash` (`$XDG_DATA_HOME/Trash`). Another filesystem:
-  `<mountpoint>/.Trash/<uid>` if an admin set it up, else
-  `<mountpoint>/.Trash-<uid>`. diskmap never copies across filesystems; if
-  no trash can be made there, that item fails.
-- **Permanent:** `rm -rf` semantics for the selected path. Symlinks are
-  removed, never followed. If part of a folder cannot be removed, the rest
-  is gone and the item is reported as failed.
+## The tool moves files to the Trash or wipes them
 
-## What is counted
+- The Trash mode, the default, keeps the rules of the `freedesktop.org` Trash `spec`.
+- So your file app can put the files back.
+- A path may share the filesystem of your home.
+- Then the tool picks `~/.local/share/Trash`, which means `$XDG_DATA_HOME/Trash`.
+- On a new filesystem, the tool picks the `<mountpoint>/.Trash/<uid>` folder if root made it.
+- Else the tool picks the `<mountpoint>/.Trash-<uid>` folder.
+- `diskmap` never makes a copy on a new filesystem.
+- The tool may find no way to make a trash there.
+- Then the tool marks that path as a fail.
+- The wipe for good does what `rm -rf` does to the path you picked.
+- The wipe deletes `symlinks` as links and never walks through them.
+- The tool may fail to wipe part of a folder.
+- Then it still wipes the rest and marks the path as a fail.
 
-Sizes are allocated disk blocks (`st_blocks * 512`), the same as `du`.
-Hardlinked files count once. Folders you cannot read are marked with a lock
-and count only their own block. With the default flags the result matches
-`du -x -s -B1`.
+## The tool counts disk blocks
 
-## Safety
+The tool counts the disk blocks that each file holds (`st_blocks * 512`).
+It counts them the same way `du` does.
+The tool counts a file with hard links just once.
+Folders you cannot read get a lock mark.
+They count just their own block.
+With the default flags, the tool gets the same sum as `du -x -s -B1`.
 
-The server listens on 127.0.0.1 only. Every request needs a loopback `Host`
-header (blocks DNS rebinding), API calls need a random per-run token, and
-delete requests reject foreign `Origin` headers. Delete refuses a scan root,
-anything outside the roots and anything not in the scanned tree. It also
-refuses these folders themselves (their contents stay deletable): `/`,
-`/usr`, `/etc`, `/boot`, `/bin`, `/sbin`, `/lib`, `/lib64`, `/var`, `/home`,
-`/root`, `/opt`, `/srv`, `/dev`, `/proc`, `/sys`, `/run`, `/tmp` and your
-home. Before the root delete, diskmap resolves the path's parent folders
-(never the item itself, so a symlink is removed as a link) and checks the
-resolved path against the same list. `DISKMAP_PKEXEC` swaps in another
-pkexec binary; the e2e test uses it so no real prompt opens.
+## These checks keep the tool safe
 
-## Benchmark
+- The server takes calls on `127.0.0.1` and no place else.
+- Each request must name a `loopback` host in its `Host` line.
+- That check stops a DNS `rebinding` trick.
+- Each API call needs the `random` key of this run.
+- The tool drops a delete request from a `foreign` `Origin`.
+- The tool will not delete a scan root.
+- It will not delete a path out of the roots.
+- It will not delete a path that the scan did not find.
+- It also keeps these folders in place, but you can delete what they hold:
 
-```sh
-./bench.sh            # times / and /home, fails at >= 60 s
-./bench.sh --du       # also checks the biggest top-level folder against du -x -s
+```text
+/  /usr  /etc  /boot  /bin  /sbin  /lib  /lib64  /var  /home
+/root  /opt  /srv  /dev  /proc  /sys  /run  /tmp  ~ (your home)
 ```
 
-Run it outside CPU quotas. Measured on kuhy's PC (16 threads, NVMe ext4,
-2.2 TB and 18.4 M entries on `/`, `/home` on the same filesystem):
+- Before a root delete, `diskmap` finds the real paths of the folders above it.
+- It does not do that for the last part of the path.
+- So the tool deletes a `symlink` as a link.
+- Then it checks the real path with the same list.
+- `DISKMAP_PKEXEC` points the tool at a new `pkexec` file.
+- The `e2e` test sets it, so no real prompt shows up.
 
-| Run (2026-11-20) | Cache | Wall-clock | Entries |
-| --- | --- | --- | --- |
-| 1 | partly cold (first run) | 22.6 s | 18.45 M |
-| 2 | dropped, then a few minutes of other load | 19.4 s | 18.40 M |
-| 3 | warm | 21.0 s | 17.75 M |
-| 4 | dropped right before (`drop_caches=3`) | 20.6 s | 17.75 M |
-
-Median about 20.7 s, range 19.4 to 22.6 s over 4 runs. Cold and warm runs
-take about the same time: the limit is kernel time in `getdents`/`fstatat`
-(about 270 of 300 CPU-seconds are system time), not disk reads. Peak RSS is
-about 1.7 GB. The biggest top-level folder, `/home`, came out at
-1,794,943,549,440 bytes against `du -x -s -B1` at 1,795,196,551,168
-(0.014 % apart; files changed between the two runs).
-
-## Development
+## The `bench.sh` script checks the speed of the scan
 
 ```sh
-scripts/check.sh                         # gofmt, vet, go test -race, selftest
-go build -o /tmp/diskmap . && node e2e/e2e.mjs /tmp/diskmap shots/   # UI end-to-end in headless chromium
-scripts/vm_elevate.sh                    # real pkexec root delete in a vmbox guest
+./bench.sh            # this checks the time of the / and /home scans and fails at `>= 60 s`
+./bench.sh --du       # this also checks the top folder by size with `du -x -s`
+```
+
+You should run it with no CPU `quota` on it.
+
+The PC of kuhy has 16 threads and an `NVMe` `ext4` disk.
+It held `2.2 TB` and `18.4 M` paths on `/`.
+His PC kept `/home` and `/` on the same filesystem.
+On 2026-11-20, kuhy did these 4 runs:
+
+- The first run had a part cold cache.
+- The first run took `22.6 s` and found `18.45 M` paths.
+- The next run had a dropped cache and a few minutes of more load.
+- The next run took `19.4 s` and found `18.40 M` paths.
+- The third run had a warm cache, took `21.0 s`, and found `17.75 M` paths.
+- The fourth run used `drop_caches=3` to drop the cache right before it.
+- The fourth run took `20.6 s` and found `17.75 M` paths.
+
+The median run took a time of about `20.7 s`.
+The 4 runs took a time from `19.4 s` to `22.6 s`.
+Cold runs and warm runs take about the same time.
+The kernel time in `getdents` and `fstatat` sets the cap, not disk reads.
+The kernel took about 270 of the 300 `CPU-seconds`.
+The peak RSS hit a size of about `1.7 GB`.
+The scan gave the top folder by size, `/home`, `1,794,943,549,440` bytes.
+`du -x -s -B1` gave it `1,795,196,551,168` bytes.
+Files changed between the two runs, and that gave the gap of `0.014 %`.
+
+## These steps check the code
+
+```sh
+scripts/check.sh                         # this runs the checks: `gofmt`, `vet`, `go test -race`, and `selftest`
+go build -o /tmp/diskmap . && node e2e/e2e.mjs /tmp/diskmap shots/   # this tests the UI from end to end in `headless` `chromium`
+scripts/vm_elevate.sh                    # this runs a real `pkexec` root delete in a `vmbox` guest
 ```

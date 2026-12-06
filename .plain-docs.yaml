@@ -1,0 +1,26 @@
+lang: en
+names:
+  kuhy: kuhy owns this repo.
+  QDirStat: QDirStat shows what fills your disk.
+  Qt: Qt draws the parts of an app on a PC.
+  UI: The UI shows the tool on the screen.
+  DNS: DNS maps a name to an IP.
+  IP: An IP marks the place of a PC on a network.
+  CPU: The CPU runs the code on a PC.
+  RSS: RSS counts the RAM that a process holds.
+terms:
+  treemap:
+    means: A treemap draws each folder as a box that grows with its size.
+  delete:
+    forms: [delete, deletes, deleted]
+    means: To delete a path, you move it to the trash or wipe it.
+  filesystem:
+    forms: [filesystem, filesystems]
+    means: A filesystem holds the files on one disk or one part of a disk.
+  kernel:
+    means: The kernel runs the core of Linux and hands out disk and RAM.
+  byte:
+    forms: [byte, bytes]
+    means: A byte holds eight bits of data.
+  median:
+    means: "The median splits a list in two: a low half and a high half."
