@@ -133,15 +133,58 @@ func (t *Tree) Children(e *Entry) []*Entry {
 	return out
 }
 
-// Remove drops an entry and subtracts its size from every ancestor.
-func (t *Tree) Remove(e *Entry) {
+// Detached is an entry taken out of the tree while its delete runs.
+type Detached struct {
+	Count int64 // entries it holds, itself included
+
+	path string
+	dir  *node // nil for a file
+	size int64
+}
+
+// Detach drops the entry at path and subtracts its size from every ancestor.
+// It returns nil when path is not in the tree.
+func (t *Tree) Detach(path string) *Detached {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	n, fi := t.find(e.Path)
-	if n == nil {
-		return
+	n, fi := t.find(path)
+	if n == nil || (fi < 0 && n.parent == nil) {
+		return nil
+	}
+	d := &Detached{path: filepath.Clean(path), Count: 1}
+	if fi >= 0 {
+		d.size = n.files[fi].size
+	} else {
+		d.dir, d.size, d.Count = n, n.size, n.count
 	}
 	t.removeLocked(n, fi)
+	return d
+}
+
+// Restore puts a detached entry back as it was; Refresh then brings it up to
+// date. It does nothing when the parent is gone or was read again since.
+func (t *Tree) Restore(d *Detached) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if n, _ := t.find(d.path); n != nil {
+		return
+	}
+	parent, fi := t.find(filepath.Dir(d.path))
+	if parent == nil || fi >= 0 {
+		return
+	}
+	if d.dir != nil {
+		d.dir.parent = parent
+		parent.dirs = append(parent.dirs, d.dir)
+	} else {
+		name := filepath.Base(d.path)
+		parent.files = append(parent.files, file{off: uint32(len(parent.names)), n: uint32(len(name)), size: d.size})
+		parent.names = append(parent.names, name...)
+	}
+	for p := parent; p != nil; p = p.parent {
+		p.size += d.size
+		p.count += d.Count
+	}
 }
 
 func (t *Tree) removeLocked(n *node, fi int) {

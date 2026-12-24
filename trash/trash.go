@@ -149,12 +149,3 @@ func Trash(path string) error {
 	}
 	return fmt.Errorf("no free trash name for %s", base)
 }
-
-// Delete removes path permanently. A directory is removed recursively; an
-// error means some of it may remain.
-func Delete(path string) error {
-	if _, err := os.Lstat(path); err != nil {
-		return err
-	}
-	return os.RemoveAll(path)
-}

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -97,16 +98,38 @@ type result struct {
 
 func deleteReq(t *testing.T, s *Server, paths []string, permanent bool) []result {
 	t.Helper()
-	b, _ := json.Marshal(map[string]any{"paths": paths, "permanent": permanent})
-	rec := do(s, "POST", "/api/delete", string(b), map[string]string{"X-Token": tok, "Origin": "http://127.0.0.1:8000"})
-	if rec.Code != 200 {
-		t.Fatalf("delete: %d %s", rec.Code, rec.Body.String())
-	}
 	var out []result
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+	runDelete(t, s, map[string]any{"paths": paths, "permanent": permanent}, &out)
+	return out
+}
+
+// call sends one API request and decodes the job it answers with.
+func call(t *testing.T, s *Server, method, url, body string) Job {
+	t.Helper()
+	rec := do(s, method, url, body, map[string]string{"X-Token": tok, "Origin": "http://127.0.0.1:8000"})
+	if rec.Code != 200 {
+		t.Fatalf("%s %s: %d %s", method, url, rec.Code, rec.Body.String())
+	}
+	var j Job
+	if err := json.Unmarshal(rec.Body.Bytes(), &j); err != nil {
 		t.Fatal(err)
 	}
-	return out
+	return j
+}
+
+// runDelete posts a delete, follows its job to the end as the UI does and
+// decodes the results into out.
+func runDelete(t *testing.T, s *Server, body map[string]any, out any) {
+	t.Helper()
+	b, _ := json.Marshal(body)
+	j := call(t, s, "POST", "/api/delete", string(b))
+	for !j.Done {
+		j = call(t, s, "GET", "/api/job?id="+strconv.FormatInt(j.ID, 10), "")
+	}
+	raw, _ := json.Marshal(j.Results)
+	if err := json.Unmarshal(raw, out); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestDeleteGuardsAndPartialFailure(t *testing.T) {

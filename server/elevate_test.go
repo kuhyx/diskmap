@@ -1,7 +1,6 @@
 package server
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,15 +20,8 @@ type eresult struct {
 
 func post(t *testing.T, s *Server, body map[string]any) []eresult {
 	t.Helper()
-	b, _ := json.Marshal(body)
-	rec := do(s, "POST", "/api/delete", string(b), map[string]string{"X-Token": tok, "Origin": "http://127.0.0.1:8000"})
-	if rec.Code != 200 {
-		t.Fatalf("delete: %d %s", rec.Code, rec.Body.String())
-	}
 	var out []eresult
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
-		t.Fatal(err)
-	}
+	runDelete(t, s, body, &out)
 	return out
 }
 

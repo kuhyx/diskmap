@@ -128,8 +128,19 @@ func selfTest() error {
 	if err != nil {
 		return err
 	}
-	var res []server.Result
-	if err := json.Unmarshal(b, &res); err != nil || len(res) != 1 || !res[0].OK {
+	var job server.Job
+	for {
+		if err := json.Unmarshal(b, &job); err != nil {
+			return fmt.Errorf("delete: %s", b)
+		}
+		if job.Done {
+			break
+		}
+		if b, err = call("GET", fmt.Sprintf("/api/job?id=%d", job.ID), ""); err != nil {
+			return err
+		}
+	}
+	if len(job.Results) != 1 || !job.Results[0].OK {
 		return fmt.Errorf("delete: %s", b)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "data", "Trash", "files", "victim.bin")); err != nil {

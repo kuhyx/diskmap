@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { openBrowser } from "./browser.mjs";
 import { makeFixture } from "./fixture.mjs";
+import { shieldChecks } from "./shield.mjs";
 
 const [bin, shots] = process.argv.slice(2);
 if (!bin || !shots) throw new Error("usage: e2e.mjs <diskmap-binary> <shots-dir>");
@@ -19,7 +20,8 @@ fs.mkdirSync(shots, { recursive: true });
 const stamp = Date.now();
 const trashFiles = path.join(os.homedir(), ".local", "share", "Trash", "files");
 const trashInfo = path.join(os.homedir(), ".local", "share", "Trash", "info");
-const { root, photos, fakeDir, pkMode, pkLog, fakePk } = makeFixture(stamp);
+const fixture = makeFixture(stamp);
+const { root, photos, fakeDir, fakePk } = fixture;
 
 const results = [];
 const check = (name, ok, detail = "") => {
@@ -33,7 +35,8 @@ const dm = spawn(bin, ["--root", root, "--port", String(port), "--no-browser"], 
 });
 const url = await new Promise((res) => dm.stdout.once("data", (d) => res(d.toString().trim())));
 console.error(`[e2e] diskmap at ${url}`);
-const { browser, chrome, evalJS, sleep, waitFor, shot, mouse, click, clickSel, rowPaths, cdp } = await openBrowser(stamp, shots);
+const page = await openBrowser(stamp, shots);
+const { browser, chrome, evalJS, sleep, waitFor, shot, mouse, click, clickSel, rowPaths, cdp } = page;
 const exists = (p) => fs.existsSync(p);
 
 try {
@@ -92,10 +95,9 @@ try {
   // Trash.
   await clickSel("#del");
   await clickSel("#dotrash");
-  await waitFor(`document.getElementById('results').open`);
-  await shot("c9-trash-results");
-  await clickSel("#rclose");
   await waitFor(`!document.querySelector('#rows tr[data-path="${tName}"]')`);
+  await shot("c9-trashed");
+  check("C9 success needs no dialog", !(await evalJS(`!!document.querySelector('dialog[open]')`)));
   const gone = !(await rowPaths()).includes(tName) && !(await rowPaths()).includes(path.join(root, photos));
   const inTrash = exists(path.join(trashFiles, path.basename(tName))) && fs.existsSync(path.join(trashInfo, `${path.basename(tName)}.trashinfo`))
     && fs.readFileSync(path.join(trashInfo, `${path.basename(tName)}.trashinfo`), "utf8").includes(`Path=${tName}`);
@@ -111,85 +113,37 @@ try {
   await shot("c10-perm-armed");
   const stillThere = exists(pName);
   await clickSel("#perm");
-  await waitFor(`document.getElementById('results').open`);
-  await clickSel("#rclose");
+  await waitFor(`!document.querySelector('#rows tr[data-path="${pName}"]')`);
   check("C10 permanent needs second press; gone and not in trash", armed && stillThere && !exists(pName) && !exists(path.join(trashFiles, path.basename(pName))));
 
-  // Permission denied -> shield state -> elevated delete via (fake) pkexec.
-  const stuck = path.join(root, "locked", "stuck.bin");
-  const openLocked = async () => {
-    await evalJS(`document.querySelector('#rows tr[data-path="${path.join(root, "locked")}"]').click(), true`);
-    await waitFor(`document.body.dataset.path === ${JSON.stringify(path.join(root, "locked"))}`);
-  };
-  const shieldOpen = `document.getElementById('confirm').open && document.getElementById('confirm').classList.contains('shield')`;
-  await openLocked();
-  await sel(stuck);
-  await clickSel("#del");
-  await clickSel("#dotrash");
-  const shield1 = await waitFor(shieldOpen, 5000);
-  const dlgText = await evalJS(`document.getElementById('confirm').innerText.trim()`);
-  const vis = (id) => `(() => { const e = document.getElementById('${id}'); return !!e && e.getBoundingClientRect().width > 0; })()`;
-  const icons = await evalJS(`[${vis("elevate")}, ${vis("rmx")}, ${vis("dotrash")}, ${vis("perm")}, document.querySelectorAll('#clist .owned').length]`);
-  await shot("s1-shield");
-  check("S1 permission denied flips the dialog to the shield state, item kept",
-    shield1 && exists(stuck) && (await rowPaths()).includes(stuck), JSON.stringify(dlgText));
-  check("S2 shield: path is the only text; shield + red rm glyph; trash/fire hidden",
-    dlgText === stuck && icons[0] && icons[1] && !icons[2] && !icons[3], JSON.stringify(icons));
-  check("S6 unowned path: no owned icon", icons[4] === 0);
-  check("S3 nothing deleted before the second press", !fs.existsSync(pkLog));
-
-  fs.writeFileSync(pkMode, "cancel");
-  await clickSel("#elevate");
-  await waitFor(`!document.getElementById('confirm').open`);
-  await sleep(300);
-  check("S4 polkit cancel: dialog closes, nothing else, item still listed",
-    !(await evalJS(`document.getElementById('results').open || document.getElementById('confirm').open`)) && exists(stuck) && (await rowPaths()).includes(stuck));
-
-  const pkgfile = path.join(root, "locked", "pkgfile.bin");
-  await clickSel("#clear");
-  await sel(pkgfile);
-  await clickSel("#del");
-  await clickSel("#dotrash");
-  await waitFor(shieldOpen, 5000);
-  const owned = await evalJS(`[...document.querySelectorAll('#clist .owned')].map(e => e.getBoundingClientRect().width)`);
-  const ownedText = await evalJS(`document.getElementById('confirm').innerText.trim()`);
-  await shot("s5-owned");
-  await clickSel("#cancel");
-  await sleep(300);
-  check("S5 pacman-owned path: warning icon only, cancel button closes silently",
-    owned.length === 1 && owned[0] > 0 && ownedText === pkgfile && exists(pkgfile)
-    && !(await evalJS(`document.getElementById('results').open || document.getElementById('confirm').open`)), JSON.stringify([owned, ownedText]));
-  await clickSel("#clear");
-  await sel(stuck);
-
-  fs.writeFileSync(pkMode, "noagent");
-  await clickSel("#del");
-  await clickSel("#dotrash");
-  await waitFor(shieldOpen, 5000);
-  await clickSel("#elevate");
-  await waitFor(`document.getElementById('results').open`);
-  const na = await evalJS(`[...document.querySelectorAll('#rlist li')].map(l => [l.dataset.ok, l.title])`);
-  await shot("s9-no-agent");
-  check("S9 no agent: error icon with raw error in tooltip", na.length === 1 && na[0][0] === "0" && na[0][1].includes("No authentication agent"), JSON.stringify(na));
-  await clickSel("#rclose");
-
-  fs.writeFileSync(pkMode, "ok");
-  const lockedBefore = await evalJS(`fetch('/api/tree?depth=0&path=${encodeURIComponent(path.join(root, "locked"))}', {headers: {'X-Token': window.DISKMAP_TOKEN}}).then(r => r.json()).then(n => n.size)`);
+  // A shred too big to be instant: the row goes at once, the header shows the
+  // progress until the disk is done, and the page then shows the new total.
+  const many = path.join(root, "many");
+  await sel(many);
   await clickSel("#del");
   await clickSel("#perm");
-  await clickSel("#perm");
-  await waitFor(shieldOpen, 5000);
-  await clickSel("#elevate");
-  await waitFor(`document.getElementById('results').open`);
-  await shot("s3-elevated-done");
-  await clickSel("#rclose");
-  await waitFor(`!document.querySelector('#rows tr[data-path="${stuck}"]')`);
-  const lockedAfter = await evalJS(`fetch('/api/tree?depth=0&path=${encodeURIComponent(path.join(root, "locked"))}', {headers: {'X-Token': window.DISKMAP_TOKEN}}).then(r => r.json()).then(n => n.size)`);
-  const argv = fs.readFileSync(pkLog, "utf8");
-  check("S3 shield ✓ runs pkexec rm, item gone, parent size reduced",
-    !exists(stuck) && argv === `/usr/bin/rm\n-rf\n--one-file-system\n--\n${stuck}\n` && lockedAfter < lockedBefore, JSON.stringify([argv, lockedBefore, lockedAfter]));
-  await evalJS(`document.querySelector('#crumbs button[data-path="${root}"]').click(), true`);
-  await waitFor(`document.body.dataset.path === ${JSON.stringify(root)}`);
+  const big = await evalJS(`new Promise((res) => {
+    const seen = { values: [] };
+    const wipe = document.getElementById("wipe"), bar = document.getElementById("wbar");
+    const inMap = () => window.diskmapState.map.kids.some((k) => k.path === ${JSON.stringify(many)});
+    const t0 = performance.now();
+    document.getElementById("perm").click();
+    const tick = () => {
+      const t = Math.round(performance.now() - t0);
+      const row = document.querySelector('#rows tr[data-path="${many}"]');
+      if (seen.rowGone === undefined && (!row || row.hidden)) seen.rowGone = t;
+      if (seen.mapGone === undefined && !inMap()) seen.mapGone = t;
+      if (!wipe.hidden) { seen.shown ??= t; seen.text = document.getElementById("wcount").textContent; if (bar.hasAttribute("value")) seen.values.push(bar.value / bar.max); }
+      if ((seen.shown !== undefined && wipe.hidden) || t > 20000) { seen.end = t; res(seen); } else requestAnimationFrame(tick);
+    };
+    tick();
+  })`);
+  const rising = big.values.every((v, i) => i === 0 || v >= big.values[i - 1]);
+  check("C12 big shred: row and map box gone in under 100 ms", big.rowGone < 100 && big.mapGone < 100, `row ${big.rowGone} ms, map ${big.mapGone} ms`);
+  check("C12 big shred: progress shown until the disk is done", big.shown < 200 && big.values.length > 0 && rising && !exists(many),
+    JSON.stringify({ shown: big.shown, end: big.end, steps: new Set(big.values).size, text: big.text }));
+
+  await shieldChecks(fixture, page, { sel, check, exists });
 
   // Partial failure that is not permission denied: no shield.
   const vName = path.join(root, `vanish-${stamp}.bin`);
@@ -205,6 +159,18 @@ try {
     && rs.some((r) => r.startsWith("0") && r.includes(path.basename(vName))) && rs.some((r) => r.startsWith("1") && r.includes(path.basename(okName)))
     && !exists(okName), JSON.stringify(rs));
   await clickSel("#rclose");
+
+  // The server dies: the row must come back, not look deleted.
+  const videos = path.join(root, "videos");
+  dm.kill();
+  await sleep(200);
+  await sel(videos);
+  await clickSel("#del");
+  await clickSel("#dotrash");
+  await waitFor(`document.getElementById('results').open`);
+  check("C13 no server: error shown, row, map box and selection back", exists(videos)
+    && await evalJS(`window.diskmapState.map.kids.some((k) => k.path === ${JSON.stringify(videos)})`)
+    && await evalJS(`(() => { const r = document.querySelector('#rows tr[data-path="${videos}"]'); return !!r && !r.hidden && r.classList.contains("selected"); })()`));
 
   const errs = await evalJS(`document.body.innerText.includes('[object Object]') || document.body.innerText.includes('undefined')`);
   check("no [object Object]/undefined in page", !errs);

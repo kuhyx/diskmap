@@ -1,33 +1,9 @@
-// diskmap UI: biggest-first list + squarified treemap + delete flow.
+// diskmap UI: biggest-first list + squarified treemap; delete.js deletes.
 // Plain ES module, no build step: the Go binary embeds this file as is.
 
+import { $, TOKEN, api, fmtBytes, fmtNum, state } from "./base.js";
+import { setupDelete } from "./delete.js";
 import { colorFor, layout } from "./treemap.js";
-
-const TOKEN = window.DISKMAP_TOKEN;
-const $ = (id) => document.getElementById(id);
-
-const state = (window.diskmapState = {
-  path: decodeURIComponent(location.hash.slice(1)),
-  sel: new Map(), // path -> size
-  failed: new Set(),
-  map: null, // last treemap payload
-  rects: [], // drawn rects, deepest last
-  hover: null,
-});
-
-async function api(url, opts = {}) {
-  const res = await fetch(url, { ...opts, headers: { "X-Token": TOKEN, "Content-Type": "application/json" } });
-  if (!res.ok) throw new Error(`${res.status}`);
-  return res.json();
-}
-
-export function fmtBytes(n) {
-  const u = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
-  let i = 0;
-  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-  return `${n.toFixed(i === 0 ? 0 : n < 10 ? 2 : 1)} ${u[i]}`;
-}
-const fmtNum = (n) => n.toLocaleString();
 
 // ---- progress -------------------------------------------------------------
 
@@ -252,131 +228,21 @@ function setupMap() {
   new ResizeObserver(drawMap).observe($("mapwrap"));
 }
 
-// ---- delete flow ----------------------------------------------------------
-
-function topLevelSelection() {
-  const paths = [...state.sel.keys()];
-  return paths.filter((p) => !paths.some((q) => q !== p && p.startsWith(q === "/" ? "/" : `${q}/`)));
-}
-
-function openConfirm() {
-  const dlg = $("confirm");
-  dlg.classList.remove("armed", "shield");
-  const ul = $("clist");
-  ul.replaceChildren();
-  let total = 0;
-  for (const p of topLevelSelection()) {
-    const li = document.createElement("li");
-    const sz = document.createElement("span");
-    sz.className = "sz";
-    sz.textContent = fmtBytes(state.sel.get(p));
-    total += state.sel.get(p);
-    li.append(p, sz);
-    ul.append(li);
-  }
-  $("ctotal").textContent = fmtBytes(total);
-  dlg.showModal();
-}
-
-const ICON_OWNED = '<svg class="owned" viewBox="0 0 24 24" role="img" aria-label="Owned by a package"><path d="M1 21h22L12 2zm12-3h-2v-2h2zm0-4h-2v-4h2z"/></svg>';
-
-async function doDelete(permanent) {
-  const paths = topLevelSelection();
-  $("confirm").close();
-  const res = await api("/api/delete", { method: "POST", body: JSON.stringify({ paths, permanent }) });
-  const denied = res.filter((r) => r.needs_root);
-  const rest = res.filter((r) => !r.needs_root);
-  if (denied.length) openShield(denied, rest);
-  else await showResults(rest);
-}
-
-// Shield state: the unprivileged attempt hit permission denied. Only a
-// second ✓ here runs the root delete (permanent, via polkit).
-function openShield(denied, rest) {
-  const dlg = $("confirm");
-  dlg.classList.remove("armed");
-  dlg.classList.add("shield");
-  state.shield = { paths: denied.map((r) => r.path), rest };
-  const ul = $("clist");
-  ul.replaceChildren();
-  for (const r of denied) {
-    const li = document.createElement("li");
-    li.append(r.path);
-    if (r.owned) li.insertAdjacentHTML("beforeend", ICON_OWNED);
-    ul.append(li);
-  }
-  dlg.showModal();
-}
-
-async function closeShield(elevate) {
-  const sh = state.shield;
-  state.shield = null;
-  $("confirm").close();
-  let res = sh.rest;
-  if (elevate) {
-    const out = await api("/api/delete", { method: "POST", body: JSON.stringify({ paths: sh.paths, permanent: true, elevate: true }) });
-    res = res.concat(out.filter((r) => !r.cancelled));
-  }
-  if (res.length) await showResults(res, sh.paths);
-  else await render();
-}
-
-// keep: paths that stay selected even without a failure (a dismissed prompt).
-async function showResults(res, keep = []) {
-  const ul = $("rlist");
-  ul.replaceChildren();
-  state.failed.clear();
-  for (const r of res) {
-    const li = document.createElement("li");
-    li.className = r.ok ? "good" : "bad";
-    li.dataset.ok = r.ok ? "1" : "0";
-    li.append(r.ok ? "✓ " : "⚠ ", r.path);
-    if (!r.ok) {
-      li.title = r.error;
-      const e = document.createElement("span");
-      e.className = "sz";
-      e.textContent = r.error;
-      li.append(e);
-      state.failed.add(r.path);
-    } else {
-      state.sel.delete(r.path);
-    }
-    ul.append(li);
-  }
-  for (const p of [...state.sel.keys()]) if (!state.failed.has(p) && !keep.includes(p)) state.sel.delete(p);
-  syncSel();
-  const dlg = $("results");
-  dlg.showModal();
-  if (state.failed.size) { dlg.classList.add("shake"); setTimeout(() => dlg.classList.remove("shake"), 400); }
-  await render();
-}
-
-function setupDelete() {
-  $("del").onclick = openConfirm;
-  $("clear").onclick = () => { state.sel.clear(); syncSel(); };
-  $("cancel").onclick = () => (state.shield ? closeShield(false) : $("confirm").close());
-  // Escape closes the dialog too; in the shield state route it like cancel.
-  $("confirm").addEventListener("cancel", (ev) => { if (state.shield) { ev.preventDefault(); closeShield(false); } });
-  $("elevate").onclick = () => closeShield(true);
-  $("dotrash").onclick = () => doDelete(false);
-  $("perm").onclick = () => {
-    const dlg = $("confirm");
-    if (!dlg.classList.contains("armed")) { dlg.classList.add("armed"); return; } // second confirm
-    doDelete(true);
-  };
-  $("rclose").onclick = () => $("results").close();
-}
-
 // ---- main -----------------------------------------------------------------
 
 let roots = [];
 
+let renders = 0;
+
 async function render() {
+  const nr = ++renders;
   const [list, map] = await Promise.all([
     api(`/api/tree?depth=1&limit=1000&path=${encodeURIComponent(state.path)}`),
     api(`/api/tree?depth=3&limit=120&path=${encodeURIComponent(state.path)}`),
   ]).catch(() => [null, null]);
-  if (!list) { go(roots.length === 1 ? roots[0] : ""); return; }
+  if (nr !== renders) return; // a newer render is on its way
+  const home = roots.length === 1 ? roots[0] : "";
+  if (!list) { if (state.path !== home) go(home); return; }
   crumbs(state.path, roots);
   $("up").disabled = state.path === "" || (roots.length === 1 && state.path === roots[0]);
   renderList(list);
@@ -388,7 +254,7 @@ async function render() {
 
 async function main() {
   setupMap();
-  setupDelete();
+  setupDelete(render, syncSel);
   $("up").onclick = () => go(parentOf(state.path, roots));
   roots = await pollProgress();
   if (!state.path) state.path = roots.length === 1 ? roots[0] : "";

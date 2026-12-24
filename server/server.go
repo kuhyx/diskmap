@@ -9,17 +9,15 @@ package server
 
 import (
 	"encoding/json"
-	"errors"
 	"io/fs"
 	"net"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"github.com/kuhyx/diskmap/scan"
-	"github.com/kuhyx/diskmap/trash"
 )
 
 // Server serves one scan.
@@ -31,6 +29,9 @@ type Server struct {
 	// ownership. Both are swapped out in tests.
 	elevate func(path string) error
 	owner   func(path string) bool
+
+	jobs    sync.Map // id -> *job, kept so a slow page can still ask
+	lastJob atomic.Int64
 }
 
 // New starts scanning in the background and returns the server.
@@ -59,6 +60,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/progress", s.api(s.progress))
 	mux.HandleFunc("GET /api/tree", s.api(s.treeHandler))
 	mux.HandleFunc("POST /api/delete", s.api(s.deleteHandler))
+	mux.HandleFunc("GET /api/job", s.api(s.jobHandler))
 	return s.guard(mux)
 }
 
@@ -170,123 +172,4 @@ func build(t *scan.Tree, e *scan.Entry, depth, limit int) *Node {
 		n.Kids = append(n.Kids, build(t, k, depth-1, limit))
 	}
 	return n
-}
-
-// errText drops the paths Go wraps around a syscall error ("rename a b:
-// permission denied" -> "permission denied"); the UI already shows the path.
-func errText(err error) string {
-	var pe *fs.PathError
-	var le *os.LinkError
-	switch {
-	case errors.As(err, &le):
-		return le.Err.Error()
-	case errors.As(err, &pe):
-		return pe.Err.Error()
-	}
-	return err.Error()
-}
-
-// Result reports what happened to one path of a delete request.
-type Result struct {
-	Path  string `json:"path"`
-	OK    bool   `json:"ok"`
-	Error string `json:"error,omitempty"`
-	// NeedsRoot: the unprivileged attempt hit EACCES/EPERM; the UI may ask
-	// again with elevate. Owned: pacman owns the path (a hint, never a block).
-	NeedsRoot bool `json:"needs_root,omitempty"`
-	Owned     bool `json:"owned,omitempty"`
-	// Cancelled: the polkit prompt was dismissed; nothing to report.
-	Cancelled bool `json:"cancelled,omitempty"`
-}
-
-func (s *Server) deleteHandler(w http.ResponseWriter, r *http.Request) {
-	t := s.tree()
-	if t == nil {
-		http.Error(w, "scan running", http.StatusServiceUnavailable)
-		return
-	}
-	var req struct {
-		Paths     []string `json:"paths"`
-		Permanent bool     `json:"permanent"`
-		Elevate   bool     `json:"elevate"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	out := make([]Result, 0, len(req.Paths))
-	for _, p := range req.Paths {
-		out = append(out, s.deleteOne(t, p, req.Permanent, req.Elevate))
-	}
-	writeJSON(w, out)
-}
-
-// deleteOne handles one path; each path is independent, so one failure
-// never stops the rest. elevate (permanent only) skips the unprivileged
-// attempt and runs the root delete on the resolved path.
-func (s *Server) deleteOne(t *scan.Tree, p string, permanent, elevate bool) Result {
-	res := Result{Path: p}
-	if !filepath.IsAbs(p) || filepath.Clean(p) != p {
-		res.Error = "path must be absolute and clean"
-		return res
-	}
-	root := t.Root(p)
-	switch {
-	case root == "":
-		res.Error = "outside the scanned roots"
-		return res
-	case root == p:
-		res.Error = "refusing to delete a scan root"
-		return res
-	case isProtected(p):
-		res.Error = "refusing to delete a protected path"
-		return res
-	case t.Lookup(p) == nil:
-		res.Error = "not in the scanned tree"
-		return res
-	}
-	if elevate {
-		return s.deleteElevated(t, res, permanent)
-	}
-	var err error
-	if permanent {
-		err = trash.Delete(p)
-	} else {
-		err = trash.Trash(p)
-	}
-	t.Refresh(p) // reflects a full or partial removal either way
-	if err != nil {
-		res.Error = errText(err)
-		if errors.Is(err, fs.ErrPermission) {
-			res.NeedsRoot = true
-			res.Owned = s.owner(p)
-		}
-		return res
-	}
-	res.OK = true
-	return res
-}
-
-// deleteElevated runs the root delete for an already-guarded path.
-func (s *Server) deleteElevated(t *scan.Tree, res Result, permanent bool) Result {
-	if !permanent {
-		res.Error = "elevated delete must be permanent"
-		return res
-	}
-	real, err := resolveElevated(res.Path)
-	if err != nil {
-		res.Error = errText(err)
-		return res
-	}
-	err = s.elevate(real)
-	t.Refresh(res.Path) // the tree path, not the resolved one
-	switch {
-	case errors.Is(err, errCancelled):
-		res.Cancelled = true
-	case err != nil:
-		res.Error = err.Error()
-	default:
-		res.OK = true
-	}
-	return res
 }

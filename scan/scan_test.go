@@ -106,18 +106,41 @@ func TestNestedRootDeduped(t *testing.T) {
 	}
 }
 
-func TestRemove(t *testing.T) {
+// Detach takes a file or a folder out of every total; Restore undoes it.
+func TestDetachRestore(t *testing.T) {
 	root := fixture(t)
 	tree := Scan(Options{Roots: []string{root}})
-	before := tree.Lookup(root).Size
-	b := tree.Lookup(filepath.Join(root, "a", "b"))
-	bs := b.Size
-	tree.Remove(b)
-	if tree.Lookup(filepath.Join(root, "a", "b")) != nil {
-		t.Fatal("node still present")
+	before := *tree.Lookup(root)
+	for _, rel := range []string{"a/b", "a/b/mid.bin", "z.bin"} {
+		p := filepath.Join(root, rel)
+		e := *tree.Lookup(p)
+		d := tree.Detach(p)
+		if d == nil || d.Count != e.Count || tree.Lookup(p) != nil || tree.Detach(p) != nil {
+			t.Fatalf("%s: detached %+v", rel, d)
+		}
+		if got := tree.Lookup(root); got.Size != before.Size-e.Size || got.Count != before.Count-e.Count {
+			t.Fatalf("%s: root %d/%d after detach", rel, got.Size, got.Count)
+		}
+		tree.Restore(d)
+		tree.Restore(d) // a second one must not add it twice
+		if got := tree.Lookup(root); got.Size != before.Size || got.Count != before.Count {
+			t.Fatalf("%s: root %d/%d after restore", rel, got.Size, got.Count)
+		}
+		if got := tree.Lookup(p); got == nil || got.Size != e.Size || got.Count != e.Count {
+			t.Fatalf("%s: restored as %+v", rel, got)
+		}
 	}
-	if got := tree.Lookup(root).Size; got != before-bs {
-		t.Fatalf("root size %d, want %d", got, before-bs)
+}
+
+func TestRestoreWithoutParent(t *testing.T) {
+	root := fixture(t)
+	tree := Scan(Options{Roots: []string{root}})
+	child := tree.Detach(filepath.Join(root, "a", "b"))
+	tree.Detach(filepath.Join(root, "a"))
+	size := tree.Lookup(root).Size
+	tree.Restore(child)
+	if tree.Lookup(root).Size != size {
+		t.Fatal("restored below a folder that is gone")
 	}
 }
 

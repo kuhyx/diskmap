@@ -84,9 +84,15 @@ You stop it with `Ctrl-C`.
   - You have to press that button twice.
   - The first press turns the box red and hides the trash button.
   - The close button stops the step, and it leaves all files as they were.
-  - Then a list marks each path with `✓`, or with `⚠` and the error.
+  - Your press drops the paths from the list and the treemap at once.
+  - A big folder takes more time to wipe on disk.
+  - Then the top bar shows a red bar and counts the paths it wiped.
+  - You can still use the UI while the wipe runs.
+  - When the wipe ends, the UI hides that bar and loads each new size.
+  - `Ctrl-C` stops the wipe too, so the rest stays on disk.
+  - If a delete fails, the list shows that path again.
+  - A box then marks each path with `✓`, or with `⚠` and the error.
   - One fail never stops the rest.
-  - The tree then reads the new state from disk.
   - Root owns some paths, so the delete fails with `permission denied`.
   - Then the box turns red and shows a shield.
   - The shield shows the path and a red trash can with a cross.

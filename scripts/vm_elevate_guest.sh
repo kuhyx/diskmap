@@ -24,7 +24,15 @@ token="$(curl -sf "$url/" | sed -n 's/.*DISKMAP_TOKEN = "\([0-9a-f]*\)".*/\1/p')
 [[ -n "$token" ]] || fail "no token"
 for _ in $(seq 300); do [[ "$(curl -sf -H "X-Token: $token" "$url/api/progress" | jq .progress.done)" == true ]] && break; sleep 0.2; done
 
-del() { curl -sf -H "X-Token: $token" -H "Origin: $url" -H 'Content-Type: application/json' -d "$1" "$url/api/delete"; }
+# Prints the results of one delete; a slow one is followed through /api/job.
+del() {
+  local job
+  job="$(curl -sf -H "X-Token: $token" -H "Origin: $url" -H 'Content-Type: application/json' -d "$1" "$url/api/delete")"
+  while [[ "$(jq .done <<<"$job")" == false ]]; do
+    job="$(curl -sf -H "X-Token: $token" "$url/api/job?id=$(jq .id <<<"$job")")"
+  done
+  jq -c .results <<<"$job"
+}
 
 r="$(del '{"paths":["/usr/share/dm-test"]}')"; echo "trash dm-test: $r"
 [[ "$(jq '.[0].needs_root' <<<"$r")" == true && -e /usr/share/dm-test/x ]] || fail "no needs_root"

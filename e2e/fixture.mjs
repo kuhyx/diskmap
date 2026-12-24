@@ -16,6 +16,12 @@ export function makeFixture(stamp) {
   mk(`${photos}/x.jpg`, 900); mk(`${photos}/y.jpg`, 700); mk(`${photos}/z.png`, 300);
   mk(`trash-me-${stamp}.bin`, 600); mk(`perm-me-${stamp}.bin`, 500);
   mk("locked/stuck.bin", 400); mk("locked/pkgfile.bin", 50); mk(`ok-${stamp}.bin`, 200); mk(`vanish-${stamp}.bin`, 100);
+  // Enough entries that no disk can shred them within one request.
+  for (let d = 0; d < 40; d++) {
+    const dir = path.join(root, "many", String(d));
+    fs.mkdirSync(dir, { recursive: true });
+    for (let f = 0; f < 1000; f++) fs.writeFileSync(path.join(dir, String(f)), "");
+  }
   fs.chmodSync(path.join(root, "locked"), 0o555);
 
   // Stand-in for pkexec so no real polkit prompt ever opens: it logs its argv

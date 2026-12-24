@@ -26,9 +26,11 @@ header {
 }
 #crumbs button:hover { background: var(--raised2); }
 #crumbs .sep { color: var(--muted); align-self: center; }
-#progress, #sel { display: flex; align-items: center; gap: var(--s2); color: var(--muted); font-variant-numeric: tabular-nums; }
+#progress, #sel, #wipe { display: flex; align-items: center; gap: var(--s2); color: var(--muted); font-variant-numeric: tabular-nums; }
 #sel { color: var(--text); }
-#sel[hidden] { display: none; }
+#sel[hidden], #wipe[hidden] { display: none; }
+#wipe progress { width: 160px; height: 10px; accent-color: var(--danger); }
+#wipe .spin { border-top-color: var(--danger); }
 button.icon {
   width: 40px; height: 40px; display: inline-grid; place-items: center;
   background: var(--raised2); border: 1px solid var(--line); border-radius: var(--radius);

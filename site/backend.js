@@ -43,7 +43,7 @@ window.fetch = async (url, opts) => {
   const out = JSON.parse(opts.body).paths.map((p) => remove(scan.root, p));
   scan.files = fileCount(scan.root);
   await save(scan);
-  return Response.json(out);
+  return Response.json({ done: true, results: out });
 };
 
 async function show(scan) {
