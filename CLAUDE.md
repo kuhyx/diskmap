@@ -11,3 +11,9 @@ loopback + token guards). `main.go`/`serve.go` wire the CLI.
 
 ## Commands
 - deploy: `git -C ~/src/diskmap pull --ff-only && cd ~/src/diskmap && go build -trimpath -o ~/.local/bin/diskmap . && ~/.local/bin/diskmap --selftest`
+- run: `./run.sh`
+- test: `scripts/check.sh`
+- test-changed: `scripts/test_changed.sh`
+- lint: n/a: dropped (kuhy, 2026-11-27)
+- coverage: n/a: dropped (kuhy, 2026-11-27)
+- coverage-gaps: n/a: dropped (kuhy, 2026-11-27)
