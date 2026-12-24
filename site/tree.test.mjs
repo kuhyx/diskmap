@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildTree, remove, view } from "./tree.js";
+import { buildTree, fileCount, remove, view } from "./tree.js";
 
 const make = () => buildTree("/data", [["a/x", 5], ["a/y", 7], ["b", 20], ["c", 1]]);
 
@@ -23,4 +23,13 @@ test("remove updates each parent; root and unknown paths are refused", () => {
   assert.equal(remove(t, "/data").ok, false);
   assert.equal(remove(t, "/data/a/y").ok, false);
   assert.equal(view(t, "/elsewhere", 1, 9), null);
+});
+
+test("fileCount counts files only, and drops when a folder goes", () => {
+  const t = buildTree("/d", [["big", 30], ["sub/mid", 12], ["sub/deep/small", 4], ["notes", 1]]);
+  assert.equal(fileCount(t), 4);
+  remove(t, "/d/big");
+  assert.equal(fileCount(t), 3);
+  remove(t, "/d/sub");
+  assert.equal(fileCount(t), 1);
 });

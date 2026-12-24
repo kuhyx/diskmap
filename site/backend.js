@@ -1,7 +1,7 @@
 // Browser version: answers the UI's /api calls in the page, with no server.
 // The tree is an invented sample or a folder the visitor picks. Nothing here
 // can touch a real file: delete only takes items off the kept list.
-import { buildTree, remove, view } from "./tree.js";
+import { buildTree, fileCount, remove, view } from "./tree.js";
 
 const M = 1024 * 1024;
 const SAMPLE = [
@@ -41,6 +41,7 @@ window.fetch = async (url, opts) => {
     return node ? Response.json(node) : new Response("", { status: 404 });
   }
   const out = JSON.parse(opts.body).paths.map((p) => remove(scan.root, p));
+  scan.files = fileCount(scan.root);
   await save(scan);
   return Response.json(out);
 };

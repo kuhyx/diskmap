@@ -73,3 +73,6 @@ export function remove(root, path) {
   for (const n of nodes.reverse()) sum(n).kids.sort(order);
   return { path, ok: true };
 }
+
+// fileCount is the number of files below n, folders not counted.
+export const fileCount = (n) => (n.kids ? n.kids.reduce((a, k) => a + fileCount(k), 0) : 1);
