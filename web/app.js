@@ -67,6 +67,7 @@ function crumbs(path, roots) {
       nav.append(s);
     }
     const b = document.createElement("button");
+    b.className = "btn-quiet btn-small";
     b.textContent = label;
     b.dataset.path = target;
     b.onclick = () => go(target);

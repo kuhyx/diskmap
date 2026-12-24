@@ -1,14 +1,6 @@
-/* Browser version only: the folder bar and touch-sized targets. */
-#sitebar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); color: var(--muted); }
-#sitebar button { min-height: 44px; padding: 0 var(--s3); font: inherit; color: var(--text); background: var(--raised2); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
-button.icon { width: 44px; height: 44px; }
-#crumbs button { min-width: 44px; min-height: 44px; }
+/* Browser version only: the folder bar and touch-sized rows. */
+#sitebar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); color: var(--text-muted); }
 td { height: 44px; }
-td.chk, td.chk input { width: 44px; }
-td.chk { padding: 0; }
-td.chk input { height: 44px; margin: 0; padding: 0; appearance: none; display: grid; place-items: center; }
-td.chk input::before { content: ""; width: 22px; height: 22px; border: 2px solid var(--muted); border-radius: 4px; }
-td.chk input:checked::before { background: var(--accent); border-color: var(--accent); }
 /* On a phone the path gets its own row, else a deep one is squeezed beside the totals. */
 @media (max-width: 600px) {
   #progress { margin-right: auto; }
