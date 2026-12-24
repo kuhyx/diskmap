@@ -24,6 +24,7 @@ for f in "${CHANGED[@]}"; do
     esac
 done
 
+if git status --porcelain -- site | grep -q .; then node --test site/*.test.mjs; fi
 if [[ $full -eq 0 && ${#pkgs[@]} -eq 0 ]]; then echo "no go changes: nothing to test"; exit 0; fi
 if [[ $full -eq 1 ]]; then echo "module changed: running full suite"; go test ./...; exit $?; fi
 mapfile -t uniq < <(printf '%s\n' "${pkgs[@]}" | sort -u)

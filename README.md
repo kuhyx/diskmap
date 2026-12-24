@@ -10,6 +10,9 @@ It also draws a treemap.
 It deletes the paths you pick.
 By default it moves them to the Trash.
 
+This [page](https://kuhy.duckdns.org/apps/diskmap/) runs the UI in your browser.
+You pick a folder there, and your files stay as they are.
+
 ## These steps build and run the tool
 
 The `./run.sh` script gives you a quick start.

@@ -10,3 +10,4 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 go build -o "$tmp/diskmap" .
 "$tmp/diskmap" --selftest
+node --test site/*.test.mjs >/dev/null && echo "site tests ok"
