@@ -1,0 +1,43 @@
+// Scratch fixture for the e2e run: a small file tree plus stand-ins for
+// pkexec and pacman, so no real prompt opens and no real package is asked about.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+export function makeFixture(stamp) {
+  const root = path.join(os.homedir(), ".cache", "diskmap-e2e", `fx-${stamp}`);
+  const mk = (rel, kb) => {
+    const p = path.join(root, rel);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, Buffer.alloc(kb * 1024, 7));
+  };
+  mk("videos/a.mkv", 4000); mk("videos/b.mkv", 2500); mk("videos/clips/c.mp4", 1200);
+  const photos = `photos-${stamp}`;
+  mk(`${photos}/x.jpg`, 900); mk(`${photos}/y.jpg`, 700); mk(`${photos}/z.png`, 300);
+  mk(`trash-me-${stamp}.bin`, 600); mk(`perm-me-${stamp}.bin`, 500);
+  mk("locked/stuck.bin", 400); mk("locked/pkgfile.bin", 50); mk(`ok-${stamp}.bin`, 200); mk(`vanish-${stamp}.bin`, 100);
+  fs.chmodSync(path.join(root, "locked"), 0o555);
+
+  // Stand-in for pkexec so no real polkit prompt ever opens: it logs its argv
+  // and then acts per the mode file (cancel = 126, noagent = 127, ok = run).
+  const fakeDir = path.join(os.tmpdir(), `dm-e2e-pk-${stamp}`);
+  fs.mkdirSync(fakeDir, { recursive: true });
+  const pkMode = path.join(fakeDir, "mode"), pkLog = path.join(fakeDir, "argv");
+  const fakePk = path.join(fakeDir, "pkexec");
+  fs.writeFileSync(fakePk, `#!/bin/sh
+printf '%s\\n' "$@" > '${pkLog}'
+case "$(cat '${pkMode}')" in
+  cancel) exit 126 ;;
+  noagent) echo 'Error executing command as another user: No authentication agent found.' >&2; exit 127 ;;
+esac
+for a; do last=$a; done
+chmod u+w "$(dirname "$last")"
+exec "$@"
+`, { mode: 0o755 });
+  // Stand-in pacman: owns only paths named pkgfile.bin (prints a package name
+  // per owned argument, like pacman -Qqo).
+  fs.writeFileSync(path.join(fakeDir, "pacman"), `#!/bin/sh
+for a; do case "$a" in */pkgfile.bin) echo fakepkg ;; esac; done
+`, { mode: 0o755 });
+  return { root, photos, fakeDir, pkMode, pkLog, fakePk };
+}
