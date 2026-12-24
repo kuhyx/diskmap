@@ -64,6 +64,7 @@ You stop it with `Ctrl-C`.
 - You can click each part of that path.
 - The top bar also shows the scan state: files, bytes, and time.
 - A check mark takes the place of a spin wheel when the scan ends.
+- Each delete cuts the files and bytes in that bar.
 - The list on the left shows the files and folders in the shown folder.
 - It puts the ones with the most bytes first.
 - It shows the size, a size bar, and the path count for each one.

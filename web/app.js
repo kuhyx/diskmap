@@ -7,12 +7,18 @@ import { colorFor, layout } from "./treemap.js";
 
 // ---- progress -------------------------------------------------------------
 
+async function showProgress() {
+  const res = await api("/api/progress");
+  const p = res.progress;
+  $("pfiles").textContent = fmtNum(p.files);
+  $("pbytes").textContent = fmtBytes(p.bytes);
+  $("ptime").textContent = `${(p.ms / 1000).toFixed(1)} s`;
+  return res;
+}
+
 async function pollProgress() {
   for (;;) {
-    const { progress: p, roots } = await api("/api/progress");
-    $("pfiles").textContent = fmtNum(p.files);
-    $("pbytes").textContent = fmtBytes(p.bytes);
-    $("ptime").textContent = `${(p.ms / 1000).toFixed(1)} s`;
+    const { progress: p, roots } = await showProgress();
     if (p.done) {
       $("spin").hidden = true;
       $("ok").hidden = false;
@@ -252,9 +258,12 @@ async function render() {
   document.body.dataset.path = state.path;
 }
 
+// refresh follows a delete: the list, the map and the totals in the header.
+const refresh = () => Promise.all([render(), showProgress().catch(() => {})]);
+
 async function main() {
   setupMap();
-  setupDelete(render, syncSel);
+  setupDelete(refresh, syncSel);
   $("up").onclick = () => go(parentOf(state.path, roots));
   roots = await pollProgress();
   if (!state.path) state.path = roots.length === 1 ? roots[0] : "";

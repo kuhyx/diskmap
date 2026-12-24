@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/kuhyx/diskmap/scan"
 )
 
 // A delete slower than the grace answers in time with its progress; a
@@ -79,4 +81,42 @@ func TestPartialWipeReturnsToTree(t *testing.T) {
 	if got == nil || got.Count != before.Count || s.tree().Lookup(filepath.Join(extra, "f")) == nil {
 		t.Fatalf("back in the tree as %+v, was %+v", got, before)
 	}
+}
+
+func totals(t *testing.T, s *Server) scan.Progress {
+	t.Helper()
+	var out struct{ Progress scan.Progress }
+	rec := do(s, "GET", "/api/progress", "", map[string]string{"X-Token": tok})
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out.Progress
+}
+
+// The header's files and bytes follow each delete, also one that stops midway.
+func TestProgressFollowsDeletes(t *testing.T) {
+	s, root := lockedServer(t)
+	check := func(step string, files int64) {
+		t.Helper()
+		want := s.tree().Lookup(root).Size
+		if p := totals(t, s); !p.Done || p.Files != files || p.Bytes != want {
+			t.Fatalf("%s: %+v, want %d files, %d bytes", step, p, files, want)
+		}
+	}
+	start := totals(t, s)
+	check("scan", start.Files)
+	if res := deleteReq(t, s, []string{filepath.Join(root, "a")}, true); !res[0].OK {
+		t.Fatalf("%+v", res)
+	}
+	check("folder of 2 files", start.Files-2)
+	if err := os.Chmod(filepath.Join(root, "ro"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "ro", "new"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if res := deleteReq(t, s, []string{filepath.Join(root, "ro")}, true); res[0].OK {
+		t.Fatalf("%+v", res)
+	}
+	check("partial wipe", start.Files-2)
 }

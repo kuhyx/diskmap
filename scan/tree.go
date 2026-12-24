@@ -133,13 +133,31 @@ func (t *Tree) Children(e *Entry) []*Entry {
 	return out
 }
 
+// Totals returns the files and bytes in the tree now, so without what was
+// deleted since the scan.
+func (t *Tree) Totals() (files, bytes int64) {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	return t.top.nfiles, t.top.size
+}
+
+// grow adds to the totals of n and every folder above it.
+func (n *node) grow(size, count, files int64) {
+	for p := n; p != nil; p = p.parent {
+		p.size += size
+		p.count += count
+		p.nfiles += files
+	}
+}
+
 // Detached is an entry taken out of the tree while its delete runs.
 type Detached struct {
 	Count int64 // entries it holds, itself included
 
-	path string
-	dir  *node // nil for a file
-	size int64
+	path  string
+	dir   *node // nil for a file
+	size  int64
+	files int64
 }
 
 // Detach drops the entry at path and subtracts its size from every ancestor.
@@ -151,11 +169,11 @@ func (t *Tree) Detach(path string) *Detached {
 	if n == nil || (fi < 0 && n.parent == nil) {
 		return nil
 	}
-	d := &Detached{path: filepath.Clean(path), Count: 1}
+	d := &Detached{path: filepath.Clean(path), Count: 1, files: 1}
 	if fi >= 0 {
 		d.size = n.files[fi].size
 	} else {
-		d.dir, d.size, d.Count = n, n.size, n.count
+		d.dir, d.size, d.Count, d.files = n, n.size, n.count, n.nfiles
 	}
 	t.removeLocked(n, fi)
 	return d
@@ -181,20 +199,16 @@ func (t *Tree) Restore(d *Detached) {
 		parent.files = append(parent.files, file{off: uint32(len(parent.names)), n: uint32(len(name)), size: d.size})
 		parent.names = append(parent.names, name...)
 	}
-	for p := parent; p != nil; p = p.parent {
-		p.size += d.size
-		p.count += d.Count
-	}
+	parent.grow(d.size, d.Count, d.files)
 }
 
 func (t *Tree) removeLocked(n *node, fi int) {
-	var size, count int64
-	var parent *node
 	if fi >= 0 {
-		size, count, parent = n.files[fi].size, 1, n
+		size := n.files[fi].size
 		n.files = append(n.files[:fi], n.files[fi+1:]...)
+		n.grow(-size, -1, -1)
 	} else {
-		size, count, parent = n.size, n.count, n.parent
+		parent := n.parent
 		if parent == nil {
 			return
 		}
@@ -204,10 +218,7 @@ func (t *Tree) removeLocked(n *node, fi int) {
 				break
 			}
 		}
-	}
-	for p := parent; p != nil; p = p.parent {
-		p.size -= size
-		p.count -= count
+		parent.grow(-n.size, -n.count, -n.nfiles)
 	}
 }
 
@@ -239,21 +250,15 @@ func (t *Tree) Refresh(path string) {
 	if fi >= 0 {
 		delta := st.Blocks*512 - n.files[fi].size
 		n.files[fi].size += delta
-		for p := n; p != nil; p = p.parent {
-			p.size += delta
-		}
+		n.grow(delta, 0, 0)
 		return
 	}
 	if fresh == nil || n.parent == nil {
 		return
 	}
-	dSize, dCount := fresh.size-n.size, fresh.count-n.count
-	n.dirs, n.files, n.names, n.size, n.count, n.err = fresh.dirs, fresh.files, fresh.names, fresh.size, fresh.count, fresh.err
+	n.grow(fresh.size-n.size, fresh.count-n.count, fresh.nfiles-n.nfiles)
+	n.dirs, n.files, n.names, n.err = fresh.dirs, fresh.files, fresh.names, fresh.err
 	for _, d := range n.dirs {
 		d.parent = n
-	}
-	for p := n.parent; p != nil; p = p.parent {
-		p.size += dSize
-		p.count += dCount
 	}
 }

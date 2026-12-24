@@ -105,6 +105,13 @@ try {
   check("S10 own file: no shield state", !(await evalJS(`document.getElementById('confirm').classList.contains('shield')`)));
 
   // Permanent: first press arms, second deletes.
+  const totals = () => evalJS(`[Number(document.getElementById("pfiles").textContent.replace(/\\D/g, "")), document.getElementById("pbytes").textContent]`);
+  const drops = async (from, files) => {
+    await waitFor(`Number(document.getElementById("pfiles").textContent.replace(/\\D/g, "")) === ${from[0] - files}`);
+    const now = await totals();
+    return [now[0] === from[0] - files && now[1] !== from[1], `${from.join(", ")} -> ${now.join(", ")}`];
+  };
+  let was = await totals();
   const pName = path.join(root, `perm-me-${stamp}.bin`);
   await sel(pName);
   await clickSel("#del");
@@ -115,10 +122,12 @@ try {
   await clickSel("#perm");
   await waitFor(`!document.querySelector('#rows tr[data-path="${pName}"]')`);
   check("C10 permanent needs second press; gone and not in trash", armed && stillThere && !exists(pName) && !exists(path.join(trashFiles, path.basename(pName))));
+  check("C10 file and byte totals in the header drop", ...await drops(was, 1));
 
   // A shred too big to be instant: the row goes at once, the header shows the
   // progress until the disk is done, and the page then shows the new total.
   const many = path.join(root, "many");
+  was = await totals();
   await sel(many);
   await clickSel("#del");
   await clickSel("#perm");
@@ -142,6 +151,8 @@ try {
   check("C12 big shred: row and map box gone in under 100 ms", big.rowGone < 100 && big.mapGone < 100, `row ${big.rowGone} ms, map ${big.mapGone} ms`);
   check("C12 big shred: progress shown until the disk is done", big.shown < 200 && big.values.length > 0 && rising && !exists(many),
     JSON.stringify({ shown: big.shown, end: big.end, steps: new Set(big.values).size, text: big.text }));
+
+  check("C12 big shred: file and byte totals in the header drop", ...await drops(was, 40000));
 
   await shieldChecks(fixture, page, { sel, check, exists });
 

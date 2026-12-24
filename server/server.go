@@ -115,10 +115,12 @@ func writeJSON(w http.ResponseWriter, v any) {
 
 func (s *Server) progress(w http.ResponseWriter, _ *http.Request) {
 	p := s.scanner.Progress()
-	out := map[string]any{"progress": p}
+	out := map[string]any{}
 	if t := s.tree(); t != nil {
+		p.Files, p.Bytes = t.Totals() // these follow deletes
 		out["roots"] = t.Roots()
 	}
+	out["progress"] = p
 	writeJSON(w, out)
 }
 

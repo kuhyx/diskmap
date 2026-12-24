@@ -111,6 +111,10 @@ func TestDetachRestore(t *testing.T) {
 	root := fixture(t)
 	tree := Scan(Options{Roots: []string{root}})
 	before := *tree.Lookup(root)
+	if f, b := tree.Totals(); f != 6 || b != before.Size {
+		t.Fatalf("totals %d files, %d bytes", f, b)
+	}
+	files := map[string]int64{"a/b": 2, "a/b/mid.bin": 1, "z.bin": 1}
 	for _, rel := range []string{"a/b", "a/b/mid.bin", "z.bin"} {
 		p := filepath.Join(root, rel)
 		e := *tree.Lookup(p)
@@ -121,10 +125,16 @@ func TestDetachRestore(t *testing.T) {
 		if got := tree.Lookup(root); got.Size != before.Size-e.Size || got.Count != before.Count-e.Count {
 			t.Fatalf("%s: root %d/%d after detach", rel, got.Size, got.Count)
 		}
+		if f, b := tree.Totals(); f != 6-files[rel] || b != before.Size-e.Size {
+			t.Fatalf("%s: totals %d files, %d bytes after detach", rel, f, b)
+		}
 		tree.Restore(d)
 		tree.Restore(d) // a second one must not add it twice
 		if got := tree.Lookup(root); got.Size != before.Size || got.Count != before.Count {
 			t.Fatalf("%s: root %d/%d after restore", rel, got.Size, got.Count)
+		}
+		if f, b := tree.Totals(); f != 6 || b != before.Size {
+			t.Fatalf("%s: totals %d files, %d bytes after restore", rel, f, b)
 		}
 		if got := tree.Lookup(p); got == nil || got.Size != e.Size || got.Count != e.Count {
 			t.Fatalf("%s: restored as %+v", rel, got)

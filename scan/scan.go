@@ -29,6 +29,7 @@ type node struct {
 	parent *node
 	size   int64 // own blocks, then (after aggregation) the whole subtree
 	count  int64 // entries in the subtree, including itself
+	nfiles int64 // the ones of them that are not folders
 	dirs   []*node
 	files  []file
 	names  []byte
@@ -307,7 +308,8 @@ const atSymlinkNoFollow = 0x100
 
 // aggregate turns per-directory own sizes into subtree totals.
 func aggregate(n *node) {
-	n.count = 1 + int64(len(n.files))
+	n.nfiles = int64(len(n.files))
+	n.count = 1 + n.nfiles
 	for _, f := range n.files {
 		n.size += f.size
 	}
@@ -315,6 +317,7 @@ func aggregate(n *node) {
 		aggregate(d)
 		n.size += d.size
 		n.count += d.count
+		n.nfiles += d.nfiles
 	}
 }
 

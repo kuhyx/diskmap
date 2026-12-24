@@ -2,7 +2,7 @@
 
 import { $, api, fmtBytes, fmtNum, state } from "./base.js";
 
-let render, syncSel; // app.js hands these over in setupDelete
+let refresh, syncSel; // app.js hands these over in setupDelete
 
 function topLevelSelection() {
   const paths = [...state.sel.keys()];
@@ -75,7 +75,7 @@ async function runDelete(paths, permanent, elevate = false, prior = []) {
   let results;
   try {
     let job = await api("/api/delete", { method: "POST", body: JSON.stringify({ paths, permanent, elevate }) });
-    if (!job.done) { track(job); render(); }
+    if (!job.done) { track(job); refresh(); }
     while (!job.done) { job = await api(`/api/job?id=${job.id}`); track(job); }
     results = job.results;
   } catch (e) {
@@ -90,7 +90,7 @@ async function runDelete(paths, permanent, elevate = false, prior = []) {
   if (putBack) putBack(failed.concat(denied.map((r) => r.path)));
   else for (const r of results) if (r.ok) state.sel.delete(r.path);
   state.failed = new Set(failed);
-  await render();
+  await refresh();
   syncSel();
   if (denied.length) { await dialogsClosed(); openShield(denied, rest); }
   else if (failed.length) { await dialogsClosed(); showResults(rest); }
@@ -160,8 +160,8 @@ function showResults(res) {
   setTimeout(() => dlg.classList.remove("shake"), 400);
 }
 
-export function setupDelete(renderPage, syncSelection) {
-  render = renderPage;
+export function setupDelete(refreshPage, syncSelection) {
+  refresh = refreshPage;
   syncSel = syncSelection;
   $("del").onclick = openConfirm;
   $("clear").onclick = () => { state.sel.clear(); syncSel(); };
