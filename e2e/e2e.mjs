@@ -48,7 +48,7 @@ try {
 
   const sizes = await evalJS(`[...document.querySelectorAll('#rows tr[data-path]')].map(r => r.querySelector('.size').textContent)`);
   const paths = await rowPaths();
-  const bars = await evalJS(`[...document.querySelectorAll('#rows td.bar .track > div')].map(d => d.getBoundingClientRect().width)`);
+  const bars = await evalJS(`[...document.querySelectorAll('#rows td.share .bar > i')].map(d => d.getBoundingClientRect().width)`);
   check("C4 size bars proportional", bars[0] > 100 && Math.abs(bars[1] / bars[0] - 1949696 / 7892992) < 0.05, JSON.stringify(bars));
   check("C4 list biggest first", paths[0] === path.join(root, "videos") && paths[1] === path.join(root, photos), JSON.stringify(sizes));
 
@@ -184,7 +184,7 @@ try {
   await waitFor(`document.getElementById('results').open`);
   check("C13 no server: error shown, row, map box and selection back", exists(videos)
     && await evalJS(`window.diskmapState.map.kids.some((k) => k.path === ${JSON.stringify(videos)})`)
-    && await evalJS(`(() => { const r = document.querySelector('#rows tr[data-path="${videos}"]'); return !!r && !r.hidden && r.classList.contains("selected"); })()`));
+    && await evalJS(`(() => { const r = document.querySelector('#rows tr[data-path="${videos}"]'); return !!r && !r.hidden && r.getAttribute("aria-selected") === "true"; })()`));
 
   const errs = await evalJS(`document.body.innerText.includes('[object Object]') || document.body.innerText.includes('undefined')`);
   check("no [object Object]/undefined in page", !errs);

@@ -89,7 +89,8 @@ function renderList(node) {
   for (const k of node.kids || []) {
     const tr = document.createElement("tr");
     tr.dataset.path = k.path;
-    if (state.sel.has(k.path)) tr.classList.add("selected");
+    tr.classList.add("tap");
+    tr.setAttribute("aria-selected", state.sel.has(k.path));
     if (state.failed.has(k.path)) tr.classList.add("failed");
     const chk = document.createElement("input");
     chk.type = "checkbox";
@@ -99,7 +100,7 @@ function renderList(node) {
     const cells = [
       ["chk", chk],
       ["size", fmtBytes(k.size)],
-      ["bar", `<div class="track"><div style="width:${Math.max(0.5, (100 * k.size) / max)}%"></div></div>`],
+      ["share", `<div class="bar"><i style="width:${Math.max(0.5, (100 * k.size) / max)}%"></i></div>`],
       ["name", (k.dir ? ICON_DIR : ICON_FILE) + (k.err ? ICON_LOCK : "")],
       ["count", k.dir ? fmtNum(k.count) : ""],
     ];
@@ -146,7 +147,7 @@ function syncSel() {
   $("selsize").textContent = fmtBytes(total);
   for (const tr of $("rows").children) {
     const on = state.sel.has(tr.dataset.path);
-    tr.classList.toggle("selected", on);
+    if (tr.dataset.path) tr.setAttribute("aria-selected", on);
     const c = tr.querySelector("input");
     if (c) c.checked = on;
   }

@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>diskmap</title>
-<link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="components-controls.css">
-<link rel="stylesheet" href="components-surfaces.css">
+<link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="style.css">
 <script>window.DISKMAP_TOKEN = "{{TOKEN}}";</script>
 <script type="module" src="app.js"></script>
@@ -52,8 +50,8 @@
     </table>
   </section>
   <section id="mapwrap" aria-label="Treemap">
-    <canvas id="map"></canvas>
-    <div id="tip" role="tooltip" hidden></div>
+    <canvas id="map" class="tap"></canvas>
+    <div id="tip" class="tooltip" role="tooltip" hidden></div>
   </section>
 </main>
 <div id="menu" class="menu" role="menu" hidden>

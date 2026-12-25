@@ -1,4 +1,4 @@
-/* Layout and content only: every control takes its look from components-*.css. */
+/* Layout and content only: every control takes its look from ui.css. */
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
@@ -23,28 +23,26 @@ main { flex: 1; display: grid; grid-template-columns: minmax(360px, 2fr) 3fr; mi
 #list { overflow: auto; border-right: 1px solid var(--border); }
 table { width: 100%; }
 td { white-space: nowrap; }
-tr { cursor: pointer; }
-tr:hover td { background: var(--surface-1); }
-tr.selected td { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 tr.failed td { background: color-mix(in srgb, var(--danger) 16%, transparent); }
 td.chk { width: 40px; text-align: center; }
 td.size { text-align: right; font-variant-numeric: tabular-nums; width: 110px; }
-td.bar { width: 120px; }
-td.bar .track { width: 120px; }
-td.bar .track div { height: 10px; border-radius: 3px; background: var(--accent); min-width: 1px; }
+td.share { width: 120px; }
+td.share .bar { width: 120px; }
+td.share .bar > i { min-width: 1px; }
 td.name { overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 100%; }
 td.name svg { width: 18px; height: 18px; vertical-align: -3px; margin-right: var(--space-2); fill: var(--text-muted); }
 td.name .dir { fill: var(--accent); }
+/* A picked row is filled; what is muted or accent on it would not show. */
+tr[aria-selected="true"] td.name svg { fill: currentcolor; }
+tr[aria-selected="true"] td.count { color: var(--on-fill); }
+tr[aria-selected="true"] td.share .bar { --tone: currentcolor; }
+tr.failed[aria-selected="true"] td { color: var(--text); }
 td.count { color: var(--text-muted); text-align: right; font-variant-numeric: tabular-nums; width: 100px; }
 td.more { color: var(--text-muted); }
 
 #mapwrap { position: relative; min-height: 0; overflow: hidden; }
-#map { width: 100%; height: 100%; display: block; cursor: pointer; }
-#tip {
-  position: absolute; pointer-events: none; background: var(--surface-2); border: 1px solid var(--border);
-  border-radius: var(--radius-sm); padding: var(--space-1) var(--space-2); max-width: 60%;
-  word-break: break-all; font-size: 14px;
-}
+#map { width: 100%; height: 100%; display: block; }
+#tip { position: absolute; pointer-events: none; max-width: 60%; word-break: break-all; }
 
 #menu { position: fixed; z-index: 1; }
 #copied { z-index: 1; word-break: break-all; }
@@ -72,6 +70,6 @@ dialog.armed #dotrash { display: none; }
 @media (max-width: 900px) {
   main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
   #list { border-right: 0; border-bottom: 1px solid var(--border); }
-  td.count, td.bar { display: none; }
+  td.count, td.share { display: none; }
 }
 button svg { fill: currentcolor; }
