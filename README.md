@@ -204,5 +204,5 @@ Files changed between the two runs, and that gave the gap of `0.014 %`.
 ```sh
 scripts/check.sh                         # this runs the checks: `gofmt`, `vet`, `go test -race`, and `selftest`
 go build -o /tmp/diskmap . && node e2e/e2e.mjs /tmp/diskmap shots/   # this tests the UI from end to end in `headless` `chromium`
-scripts/vm_elevate.sh                    # this runs a real `pkexec` root delete in a `vmbox` guest
+scripts/pkexec_check.sh                  # this tests a real `pkexec` root delete in a `docker` box
 ```
