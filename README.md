@@ -77,6 +77,9 @@ You stop it with `Ctrl-C`.
 - When you point at a box, the UI shows its path and size.
 - You click a folder in the treemap to see what it holds.
 - A `Ctrl-click` on a box picks it.
+- You right-click a row or a box to copy its full path.
+- You can right-click each part of the path in the top bar too.
+- The top bar has a button that copies the path of the shown folder.
 - When you pick paths, the top bar shows their count and their full size.
 - It also shows a delete button.
 - That button brings up a check step that lists each path and the sum.

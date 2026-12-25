@@ -46,6 +46,9 @@ td.more { color: var(--text-muted); }
   word-break: break-all; font-size: 14px;
 }
 
+#menu { position: fixed; z-index: 1; }
+#copied { z-index: 1; word-break: break-all; }
+
 dialog { width: min(900px, calc(100vw - 2 * var(--space-3))); }
 dialog ul { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow: auto; }
 dialog li { display: flex; gap: var(--space-3); padding: var(--space-1) 0; border-bottom: 1px solid var(--surface-2); word-break: break-all; }

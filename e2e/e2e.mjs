@@ -10,6 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { openBrowser } from "./browser.mjs";
+import { copyChecks } from "./copy.mjs";
 import { makeFixture } from "./fixture.mjs";
 import { shieldChecks } from "./shield.mjs";
 
@@ -76,6 +77,8 @@ try {
   check("C6 click drills into folder", await waitFor(`document.body.dataset.path === ${JSON.stringify(path.join(root, photos))}`));
   await evalJS(`document.querySelector('#crumbs button[data-path="${root}"]').click(), true`);
   await waitFor(`document.body.dataset.path === ${JSON.stringify(root)}`);
+
+  await copyChecks(fixture, page, { url, check });
 
   // Selection + cancel.
   const tName = path.join(root, `trash-me-${stamp}.bin`);

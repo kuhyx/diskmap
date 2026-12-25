@@ -17,6 +17,9 @@
   <button id="up" class="icon-btn" aria-label="Up one folder" title="Up">
     <svg viewBox="0 0 24 24"><path d="M12 5l-7 7h4v7h6v-7h4z"/></svg>
   </button>
+  <button id="copydir" class="icon-btn" aria-label="Copy full path of this folder" title="Copy full path">
+    <svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 00-2 2v14h2V3h12zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11z"/></svg>
+  </button>
   <nav id="crumbs" aria-label="Breadcrumb"></nav>
   <div id="progress" role="status" aria-label="Scan progress">
     <span id="spin" class="spinner" aria-hidden="true"></span>
@@ -53,6 +56,13 @@
     <div id="tip" role="tooltip" hidden></div>
   </section>
 </main>
+<div id="menu" class="menu" role="menu" hidden>
+  <button id="copypath" role="menuitem">
+    <svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 00-2 2v14h2V3h12zm3 4H8a2 2 0 00-2 2v14a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2zm0 16H8V7h11z"/></svg>
+    Copy full path
+  </button>
+</div>
+<div id="copied" class="toast" role="status" hidden></div>
 <dialog id="confirm" aria-label="Confirm delete">
   <svg id="rmx" class="glyph" viewBox="0 0 24 24" role="img" aria-label="Permanent delete as root, no undo"><path d="M6 19a2 2 0 002 2h8a2 2 0 002-2V7H6zm2.5-8.1l1.4-1.4L12 11.6l2.1-2.1 1.4 1.4-2.1 2.1 2.1 2.1-1.4 1.4-2.1-2.1-2.1 2.1-1.4-1.4 2.1-2.1zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg>
   <ul id="clist"></ul>

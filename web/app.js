@@ -2,6 +2,7 @@
 // Plain ES module, no build step: the Go binary embeds this file as is.
 
 import { $, TOKEN, api, fmtBytes, fmtNum, state } from "./base.js";
+import { setupCopy } from "./copy.js";
 import { setupDelete } from "./delete.js";
 import { colorFor, layout } from "./treemap.js";
 
@@ -252,6 +253,7 @@ async function render() {
   if (!list) { if (state.path !== home) go(home); return; }
   crumbs(state.path, roots);
   $("up").disabled = state.path === "" || (roots.length === 1 && state.path === roots[0]);
+  $("copydir").disabled = state.path === "";
   renderList(list);
   state.map = map;
   state.hover = null;
@@ -265,6 +267,7 @@ const refresh = () => Promise.all([render(), showProgress().catch(() => {})]);
 async function main() {
   setupMap();
   setupDelete(refresh, syncSel);
+  setupCopy(hit);
   $("up").onclick = () => go(parentOf(state.path, roots));
   roots = await pollProgress();
   if (!state.path) state.path = roots.length === 1 ? roots[0] : "";
