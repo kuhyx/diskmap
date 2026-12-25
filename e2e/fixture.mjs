@@ -24,26 +24,35 @@ export function makeFixture(stamp) {
   }
   fs.chmodSync(path.join(root, "locked"), 0o555);
 
-  // Stand-in for pkexec so no real polkit prompt ever opens: it logs its argv
-  // and then acts per the mode file (cancel = 126, noagent = 127, ok = run).
+  // Stand-in for pkexec so no real polkit prompt ever opens: it adds a line to
+  // the prompts file and then acts per the mode file (cancel = 126, noagent =
+  // 127, ok = run). Its rm logs each path and, like root, gets past a read-only
+  // folder, which is locked again after.
   const fakeDir = path.join(os.tmpdir(), `dm-e2e-pk-${stamp}`);
   fs.mkdirSync(fakeDir, { recursive: true });
-  const pkMode = path.join(fakeDir, "mode"), pkLog = path.join(fakeDir, "argv");
+  const pkMode = path.join(fakeDir, "mode"), pkLog = path.join(fakeDir, "prompts"), rmLog = path.join(fakeDir, "removed");
   const fakePk = path.join(fakeDir, "pkexec");
   fs.writeFileSync(fakePk, `#!/bin/sh
-printf '%s\\n' "$@" > '${pkLog}'
+echo prompt >> '${pkLog}'
 case "$(cat '${pkMode}')" in
   cancel) exit 126 ;;
   noagent) echo 'Error executing command as another user: No authentication agent found.' >&2; exit 127 ;;
 esac
+exec "$1" "$2" "$(printf %s "$3" | sed 's#/usr/bin/rm#${fakeDir}/rm#')"
+`, { mode: 0o755 });
+  fs.writeFileSync(path.join(fakeDir, "rm"), `#!/bin/sh
+echo "$*" >> '${rmLog}'
 for a; do last=$a; done
 chmod u+w "$(dirname "$last")"
-exec "$@"
+/usr/bin/rm "$@"
+code=$?
+chmod u-w "$(dirname "$last")"
+exit $code
 `, { mode: 0o755 });
   // Stand-in pacman: owns only paths named pkgfile.bin (prints a package name
   // per owned argument, like pacman -Qqo).
   fs.writeFileSync(path.join(fakeDir, "pacman"), `#!/bin/sh
 for a; do case "$a" in */pkgfile.bin) echo fakepkg ;; esac; done
 `, { mode: 0o755 });
-  return { root, photos, fakeDir, pkMode, pkLog, fakePk };
+  return { root, photos, fakeDir, pkMode, pkLog, rmLog, fakePk };
 }

@@ -25,25 +25,46 @@ func post(t *testing.T, s *Server, body map[string]any) []eresult {
 	return out
 }
 
-// fakePkexec writes a pkexec stand-in that logs its argv to log and then
-// exits with code; code 0 makes the parent writable and runs the command.
-func fakePkexec(t *testing.T, code int) (bin, log string) {
+// fakePkexec writes a pkexec stand-in that adds a line to dir/prompts and then
+// exits with code. Code 0 runs the command with an rm that logs its argv to
+// dir/argv and, like root, gets past a read-only folder (locked again after).
+func fakePkexec(t *testing.T, code int) (bin, dir string) {
 	t.Helper()
-	dir := t.TempDir()
-	bin, log = filepath.Join(dir, "pkexec"), filepath.Join(dir, "argv")
-	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > " + log + "\n"
+	dir = t.TempDir()
+	bin = filepath.Join(dir, "pkexec")
+	script := "#!/bin/sh\necho prompt >> " + dir + "/prompts\n"
 	switch code {
 	case 0:
-		script += "for a; do last=$a; done\nchmod -R u+w \"$(dirname \"$last\")\"\nexec \"$@\"\n"
+		script += "exec \"$1\" \"$2\" \"$(printf %s \"$3\" | sed 's#/usr/bin/rm#" + dir + "/rm#')\"\n"
 	case 127:
 		script += "echo 'Error executing command as another user: No authentication agent found.' >&2\nexit 127\n"
 	default:
 		script += "exit 126\n"
 	}
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+	rm := "#!/bin/sh\nprintf '%s\\n' \"$@\" > " + dir + "/argv\n" + `for a; do last=$a; done
+d="$(dirname "$last")"
+[ -w "$d" ] || locked=1
+chmod -R u+w "$d"
+/usr/bin/rm "$@"
+code=$?
+[ -z "$locked" ] || chmod u-w "$d"
+exit $code
+`
+	for p, body := range map[string]string{bin: script, filepath.Join(dir, "rm"): rm} {
+		if err := os.WriteFile(p, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return bin, dir
+}
+
+func prompts(t *testing.T, dir string) int {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(dir, "prompts"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	return bin, log
+	return strings.Count(string(b), "\n")
 }
 
 // lockedServer scans a tree with a read-only dir "ro" (a fake root-owned
@@ -98,9 +119,9 @@ func TestOwnedFlag(t *testing.T) {
 	}
 }
 
-func TestElevatedDeleteRunsPkexec(t *testing.T) {
+func TestElevatedDeleteRunsRm(t *testing.T) {
 	s, root := lockedServer(t)
-	bin, log := fakePkexec(t, 0)
+	bin, dir := fakePkexec(t, 0)
 	s.elevate = pkexecElevator(bin)
 	victim := filepath.Join(root, "ro", "victim")
 	before := s.tree().Lookup(root).Size
@@ -108,16 +129,96 @@ func TestElevatedDeleteRunsPkexec(t *testing.T) {
 	if len(res) != 1 || !res[0].OK {
 		t.Fatalf("%+v", res)
 	}
-	argv, _ := os.ReadFile(log)
-	want := "/usr/bin/rm\n-rf\n--one-file-system\n--\n" + victim + "\n"
+	argv, _ := os.ReadFile(filepath.Join(dir, "argv"))
+	want := "-rf\n--one-file-system\n--\n" + victim + "\n"
 	if string(argv) != want {
-		t.Fatalf("pkexec argv %q, want %q", argv, want)
+		t.Fatalf("rm argv %q, want %q", argv, want)
 	}
 	if _, err := os.Lstat(victim); !os.IsNotExist(err) {
 		t.Fatal("victim still there")
 	}
 	if s.tree().Lookup(victim) != nil || s.tree().Lookup(root).Size >= before {
 		t.Fatal("tree not updated")
+	}
+}
+
+// One prompt covers every later root delete, in the same request or not, and
+// odd names reach rm unchanged.
+func TestElevatedAsksOnce(t *testing.T) {
+	_, root := lockedServer(t)
+	ro := filepath.Join(root, "ro")
+	names := []string{"plain", "two words", "new\nline\n", "-rf", `q'"$(x)\`, "bad\xffbyte", " edge "}
+	if err := os.Chmod(ro, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for _, n := range names {
+		p := filepath.Join(ro, n)
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, p)
+	}
+	if err := os.Chmod(ro, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	bin, dir := fakePkexec(t, 0)
+	remove := pkexecElevator(bin)
+	for _, p := range paths {
+		if err := remove(p); err != nil {
+			t.Fatalf("%q: %v", p, err)
+		}
+		if _, err := os.Lstat(p); !os.IsNotExist(err) {
+			t.Fatalf("%q still there", p)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(ro, "victim", "f")); err != nil {
+		t.Fatal("a file nobody picked is gone")
+	}
+	if n := prompts(t, dir); n != 1 {
+		t.Fatalf("%d prompts for %d paths", n, len(paths))
+	}
+}
+
+// A failed rm reports its message and keeps the root helper; a helper that
+// died is started again by the next delete.
+func TestRootHelperSurvivesFailure(t *testing.T) {
+	bin, dir := fakePkexec(t, 0)
+	h := &rootHelper{bin: bin}
+	// rm refuses any path that ends in "/.".
+	if err := h.remove(t.TempDir() + "/."); err == nil || !strings.Contains(err.Error(), "refusing to remove") {
+		t.Fatalf("rm error lost: %v", err)
+	}
+	free := filepath.Join(t.TempDir(), "f")
+	if err := h.remove(free); err != nil || prompts(t, dir) != 1 {
+		t.Fatalf("after a failure: %v, %d prompts", err, prompts(t, dir))
+	}
+	h.conn.Close()
+	if err := h.remove(free); err == nil {
+		t.Fatal("dead helper not reported")
+	}
+	if err := h.remove(free); err != nil || prompts(t, dir) != 2 {
+		t.Fatalf("restart: %v, %d prompts", err, prompts(t, dir))
+	}
+}
+
+// Saying no once is the answer for every path of the request.
+func TestElevatedRefusalAsksOnce(t *testing.T) {
+	s, root := lockedServer(t)
+	victim := filepath.Join(root, "ro", "victim")
+	paths := []string{victim, filepath.Join(victim, "f")}
+	for _, code := range []int{126, 127} {
+		bin, dir := fakePkexec(t, code)
+		s.elevate = pkexecElevator(bin)
+		res := post(t, s, map[string]any{"paths": paths, "permanent": true, "elevate": true})
+		for _, r := range res {
+			if r.OK || r.Cancelled != (code == 126) || (r.Error == "") != (code == 126) {
+				t.Fatalf("exit %d: %+v", code, res)
+			}
+		}
+		if n := prompts(t, dir); n != 1 {
+			t.Fatalf("exit %d: %d prompts for one request", code, n)
+		}
 	}
 }
 
@@ -168,13 +269,13 @@ func TestElevatedSymlinkDeletesLinkOnly(t *testing.T) {
 	}
 	s2 := New(scan.Options{Roots: []string{root}}, tok, s.web)
 	s2.Wait()
-	bin, log := fakePkexec(t, 0)
+	bin, dir := fakePkexec(t, 0)
 	s2.elevate = pkexecElevator(bin)
 	res := post(t, s2, map[string]any{"paths": []string{link}, "permanent": true, "elevate": true})
 	if !res[0].OK {
 		t.Fatalf("%+v", res)
 	}
-	argv, _ := os.ReadFile(log)
+	argv, _ := os.ReadFile(filepath.Join(dir, "argv"))
 	if !strings.HasSuffix(string(argv), "\n"+link+"\n") {
 		t.Fatalf("argv %q", argv)
 	}

@@ -103,15 +103,19 @@ You stop it with `Ctrl-C`.
   - That button deletes for good, and you can't get the files back.
   - The `pacman` tool may own the path or a child right in it.
   - Then the shield also shows a `⚠` sign that tells you to use `pacman -R`.
-  - The shield button runs this `pkexec` command:
+  - The shield button runs this command as root:
 
     ```sh
-    pkexec /usr/bin/rm -rf --one-file-system -- <path>
+    /usr/bin/rm -rf --one-file-system -- <path>
     ```
-  - So `polkit` asks you for your password.
+  - The first time, `polkit` asks you for your password.
+  - All later root deletes use that same grant, until you stop `diskmap`.
+  - `pkexec` starts a small `bash` loop for that.
+  - That loop deletes each path you pick.
+  - `diskmap` never sees your password and never keeps it.
   - You may close that prompt or the box.
   - The tool then leaves all files as is.
-  - `diskmap` never runs its own code as root.
+  - The tool runs no other code as root.
   - It never calls `sudo` when a step fails.
 
 ## The tool moves files to the Trash or wipes them

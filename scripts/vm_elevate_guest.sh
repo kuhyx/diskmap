@@ -14,6 +14,7 @@ printf '%s\n' "polkit.addRule(function(a, s) { if (a.id == 'org.freedesktop.poli
 sudo systemctl restart polkit
 sudo install -d -m 755 /usr/share/dm-test
 echo data | sudo tee /usr/share/dm-test/x >/dev/null
+sudo cp -r /usr/share/dm-test /usr/share/dm-test2
 
 "$bin" --root /usr/share --port "$port" --no-browser >/dev/null &
 dm=$!
@@ -38,6 +39,11 @@ r="$(del '{"paths":["/usr/share/dm-test"]}')"; echo "trash dm-test: $r"
 [[ "$(jq '.[0].needs_root' <<<"$r")" == true && -e /usr/share/dm-test/x ]] || fail "no needs_root"
 r="$(del '{"paths":["/usr/share/dm-test"],"permanent":true,"elevate":true}')"; echo "elevate dm-test: $r"
 [[ "$(jq '.[0].ok' <<<"$r")" == true && ! -e /usr/share/dm-test ]] || fail "elevated delete"
+# With no rule left that says yes, only the root helper kept from above can do this one.
+sudo rm /etc/polkit-1/rules.d/49-dm-test.rules
+sudo systemctl restart polkit
+r="$(del '{"paths":["/usr/share/dm-test2"],"permanent":true,"elevate":true}')"; echo "elevate dm-test2: $r"
+[[ "$(jq '.[0].ok' <<<"$r")" == true && ! -e /usr/share/dm-test2 ]] || fail "second elevated delete asked again"
 r="$(del '{"paths":["/usr/share/man"]}')"; echo "trash man: $r"
 [[ "$(jq '.[0].needs_root and .[0].owned' <<<"$r")" == true && -d /usr/share/man ]] || fail "man not owned/needs_root"
 r="$(del '{"paths":["/usr"]}')"; echo "outside root /usr: $r"

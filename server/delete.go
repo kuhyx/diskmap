@@ -126,13 +126,16 @@ func (s *Server) startDelete(t *scan.Tree, paths []string, permanent, elevate bo
 	go func() {
 		defer close(j.done)
 		var handled int64
+		var denied error // no root access: do not ask again for the rest
 		for i := range j.results {
 			res := &j.results[i]
 			if res.Error != "" {
 				continue
 			}
 			if elevate {
-				s.deleteElevated(t, res)
+				if err := s.deleteElevated(t, res, denied); errors.As(err, new(noRoot)) {
+					denied = err
+				}
 			} else {
 				s.deleteHeld(t, res, held[i], permanent, &j.removed)
 			}
@@ -190,24 +193,29 @@ func (s *Server) deleteHeld(t *scan.Tree, res *Result, held *scan.Detached, perm
 	}
 }
 
-// deleteElevated runs the root delete for an already-guarded path.
-func (s *Server) deleteElevated(t *scan.Tree, res *Result) {
+// deleteElevated runs the root delete for an already-guarded path and returns
+// its error. denied is the answer an earlier path of the request got when it
+// asked for root access; it then holds for this path too.
+func (s *Server) deleteElevated(t *scan.Tree, res *Result, denied error) error {
 	real, err := resolveElevated(res.Path)
 	if err != nil {
 		res.Error = errText(err)
-		return
+		return err
 	}
-	err = s.elevate(real)
+	if err = denied; err == nil {
+		err = s.elevate(real)
+	}
 	if errors.Is(err, errCancelled) {
 		res.Cancelled = true
-		return
+		return err
 	}
 	t.Refresh(res.Path) // the tree path, not the resolved one
 	if err != nil {
 		res.Error = err.Error()
-		return
+		return err
 	}
 	res.OK = true
+	return nil
 }
 
 // errText drops the paths Go wraps around a syscall error ("rename a b:

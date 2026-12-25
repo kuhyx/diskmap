@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export async function shieldChecks({ root, pkMode, pkLog }, { evalJS, sleep, waitFor, shot, clickSel, rowPaths }, { sel, check, exists }) {
+export async function shieldChecks({ root, pkMode, pkLog, rmLog }, { evalJS, sleep, waitFor, shot, clickSel, rowPaths }, { sel, check, exists }) {
   const stuck = path.join(root, "locked", "stuck.bin");
   const openLocked = async () => {
     await evalJS(`document.querySelector('#rows tr[data-path="${path.join(root, "locked")}"]').click(), true`);
@@ -70,9 +70,21 @@ export async function shieldChecks({ root, pkMode, pkLog }, { evalJS, sleep, wai
   await waitFor(`!document.querySelector('#rows tr[data-path="${stuck}"]')`);
   await shot("s3-elevated-done");
   const lockedAfter = await evalJS(`fetch('/api/tree?depth=0&path=${encodeURIComponent(path.join(root, "locked"))}', {headers: {'X-Token': window.DISKMAP_TOKEN}}).then(r => r.json()).then(n => n.size)`);
-  const argv = fs.readFileSync(pkLog, "utf8");
-  check("S3 shield ✓ runs pkexec rm, item gone, parent size reduced",
-    !exists(stuck) && argv === `/usr/bin/rm\n-rf\n--one-file-system\n--\n${stuck}\n` && lockedAfter < lockedBefore, JSON.stringify([argv, lockedBefore, lockedAfter]));
+  const removed = () => fs.readFileSync(rmLog, "utf8");
+  check("S3 shield ✓ runs rm as root, item gone, parent size reduced",
+    !exists(stuck) && removed() === `-rf --one-file-system -- ${stuck}\n` && lockedAfter < lockedBefore, JSON.stringify([removed(), lockedBefore, lockedAfter]));
+
+  // Any new prompt would now be dismissed, so this delete only works without one.
+  const prompts = () => fs.readFileSync(pkLog, "utf8").split("\n").length - 1;
+  const asked = prompts();
+  fs.writeFileSync(pkMode, "cancel");
+  await sel(pkgfile);
+  await clickSel("#del");
+  await clickSel("#dotrash");
+  await waitFor(shieldOpen, 5000);
+  await clickSel("#elevate");
+  await waitFor(`!document.querySelector('#rows tr[data-path="${pkgfile}"]')`);
+  check("S11 later root delete reuses the first password", !exists(pkgfile) && prompts() === asked && removed().endsWith(` ${pkgfile}\n`), `${asked} -> ${prompts()} prompts`);
   await evalJS(`document.querySelector('#crumbs button[data-path="${root}"]').click(), true`);
   await waitFor(`document.body.dataset.path === ${JSON.stringify(root)}`);
 }
