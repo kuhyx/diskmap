@@ -1,4 +1,4 @@
-/* Layout and content only: every control takes its look from ui.css. */
+/* Layout and content only: every control takes its look from the shared sheets. */
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
