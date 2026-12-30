@@ -49,26 +49,6 @@
   color: var(--on-scrim);
 }
 
-.drop-zone {
-  box-sizing: border-box;
-  display: grid;
-  gap: var(--space-2);
-  place-content: center;
-  justify-items: center;
-  min-height: 144px;
-  padding: var(--space-4);
-  border: 2px dashed var(--border);
-  border-radius: var(--radius-md);
-  color: var(--text-muted);
-  text-align: center;
-}
-
-.drop-zone.is-on {
-  border-color: var(--accent);
-  background-color: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--text);
-}
-
 /* What opens and closes: <details>. */
 summary {
   box-sizing: border-box;
@@ -149,22 +129,6 @@ blockquote,
   border-inline-start: 3px solid var(--tone);
 }
 
-/* A share of a whole beside other shares; what still runs is a <progress>.
- * <span class="bar"><i style="width: 40%"></i></span> */
-.bar {
-  display: block;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 2px;
-  background-color: var(--border);
-}
-
-.bar > * {
-  display: block;
-  height: 100%;
-  background-color: var(--tone, var(--accent));
-}
-
 /* The page places it. */
 .tooltip {
   box-sizing: border-box;
@@ -186,31 +150,6 @@ blockquote,
   padding: var(--space-4) var(--space-3);
   color: var(--text-muted);
   text-align: center;
-}
-
-/* Numbers and colours ------------------------------------------------------ */
-
-/* Two .icon-btn with the number in an <output> between them. */
-.stepper {
-  display: inline-flex;
-  align-items: center;
-}
-
-.stepper > output {
-  min-width: 48px;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-input:where([type="color"]) {
-  box-sizing: border-box;
-  width: 56px;
-  height: 48px;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background-color: var(--surface-2);
-  cursor: pointer;
 }
 
 /* Tables ------------------------------------------------------------------- */

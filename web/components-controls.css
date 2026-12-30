@@ -138,15 +138,18 @@ textarea {
   font: 400 var(--text-body) / 1.5 var(--font-sans);
 }
 
+/* One of many: as high as a button, in a form too. */
 select:where(:not([multiple], [size])) {
   appearance: none;
-  padding-right: 44px;
+  min-height: 32px;
+  padding: 4px 36px 4px 12px;
+  font-size: var(--text-label);
   background-image:
     linear-gradient(45deg, transparent 50%, currentcolor 50%),
     linear-gradient(135deg, currentcolor 50%, transparent 50%);
   background-position:
-    right 22px center,
-    right 16px center;
+    right 18px center,
+    right 12px center;
   background-repeat: no-repeat;
   background-size: 6px 6px;
   cursor: pointer;
@@ -193,6 +196,9 @@ input::file-selector-button {
 }
 
 /* On and off ------------------------------------------------------------- */
+/* There is no radio (kuhy, 2026-12-30): one of a few is a box with a tick too.
+ * A real radio may do the work inside a .chip or a .segmented, where it is not
+ * seen; anywhere else it looks like the box it should be. */
 
 input:where([type="checkbox"], [type="radio"]) {
   box-sizing: border-box;
@@ -218,10 +224,6 @@ input:where([type="checkbox"], [type="radio"])::after {
   inset: -16px;
 }
 
-input:where([type="radio"]) {
-  border-radius: 50%;
-}
-
 input:where([type="checkbox"], [type="radio"]):checked,
 input:where([type="checkbox"]):indeterminate {
   border-color: var(--accent);
@@ -239,13 +241,6 @@ input:where([type="checkbox"]):indeterminate::before {
 
 input:where([type="checkbox"]):indeterminate::before {
   clip-path: inset(42% 5%);
-}
-
-input:where([type="radio"]):checked::before {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  clip-path: none;
 }
 
 /* A switch is a checkbox that acts at once: <input type="checkbox" role="switch">. */
