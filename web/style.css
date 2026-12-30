@@ -29,15 +29,14 @@ tr.hit:not([aria-selected="true"]) td { background: color-mix(in srgb, var(--acc
 td.chk { width: 40px; text-align: center; }
 td.size { text-align: right; font-variant-numeric: tabular-nums; width: 110px; }
 td.share { width: 120px; }
-td.share .bar { width: 120px; }
-td.share .bar > i { min-width: 1px; }
+td.share progress { width: 120px; }
 td.name { overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 100%; }
 td.name svg { width: 18px; height: 18px; vertical-align: -3px; margin-right: var(--space-2); fill: var(--text-muted); }
 td.name .dir { fill: var(--accent); }
 /* A picked row is filled; what is muted or accent on it would not show. */
 tr[aria-selected="true"] td.name svg { fill: currentcolor; }
 tr[aria-selected="true"] td.count { color: var(--on-fill); }
-tr[aria-selected="true"] td.share .bar { --tone: currentcolor; }
+tr[aria-selected="true"] td.share progress { --accent: var(--on-fill); }
 tr.failed[aria-selected="true"] td { color: var(--text); }
 td.count { color: var(--text-muted); text-align: right; font-variant-numeric: tabular-nums; width: 100px; }
 td.more { color: var(--text-muted); }

@@ -106,7 +106,7 @@ function renderList(node) {
     const cells = [
       ["chk", chk],
       ["size", fmtBytes(k.size)],
-      ["share", `<div class="bar"><i style="width:${Math.max(0.5, (100 * k.size) / max)}%"></i></div>`],
+      ["share", `<progress value="${Math.max(0.5, (100 * k.size) / max)}" max="100" aria-label="Share of the biggest"></progress>`],
       ["name", (k.dir ? ICON_DIR : ICON_FILE) + (k.err ? ICON_LOCK : "")],
       ["count", k.dir ? fmtNum(k.count) : ""],
     ];
