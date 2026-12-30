@@ -2,14 +2,20 @@
 // and a header button for the shown folder.
 
 import { $, state } from "./base.js";
+import { target } from "./treemap.js";
 
 let toastTimer;
 
+const hitPath = (k) => k && target(k).path;
+
 async function copyPath(path) {
-  const ok = await navigator.clipboard.writeText(path).then(() => true, () => false);
+  showToast(await navigator.clipboard.writeText(path).then(() => true, () => false), path);
+}
+
+export function showToast(ok, text) {
   const toast = $("copied");
   toast.className = `toast ${ok ? "is-success" : "is-danger"}`;
-  toast.textContent = `${ok ? "✓" : "⚠"} ${path}`;
+  toast.textContent = `${ok ? "✓" : "⚠"} ${text}`;
   toast.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast.hidden = true; }, ok ? 2500 : 10000); // a failed copy stays long enough to select by hand
@@ -30,7 +36,7 @@ export function setupCopy(hitMap) {
   const close = () => { menu.hidden = true; };
   document.addEventListener("contextmenu", (ev) => {
     const path = ev.target.id === "map"
-      ? hitMap(ev)?.r.node?.path
+      ? hitPath(hitMap(ev)?.r.node)
       : ev.target.closest("#rows [data-path], #crumbs [data-path]")?.dataset.path;
     close();
     if (!path) return; // nothing to copy here: leave the browser's own menu

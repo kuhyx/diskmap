@@ -69,10 +69,18 @@ You stop it with `Ctrl-C`.
 - It puts the ones with the most bytes first.
 - It shows the size, a size bar, and the path count for each one.
 - You click a folder to see what it holds.
-- You click a file or its check box to pick it.
+- You click a file to open it in its default app.
+- The row you click gets a tint at once.
+- You tick the check box of a row to pick it, or you `Ctrl-click` the row.
+- One subfolder may hold more than 95% of its folder.
+- Then the list shows both as one row, like `Media / 2026`.
+- One click on that row opens the last folder in it.
+- The check box of that row picks just that last folder too.
 - The treemap on the right draws a box for each path.
 - Each box gets a size that fits the disk use of its path.
-- The treemap shows three steps of depth.
+- The treemap goes all the way down to the files.
+- It puts all paths too small to see in one gray box.
+- You click a gray box to open the folder it is in.
 - The tool paints each box by its file `extension`.
 - When you point at a box, the UI shows its path and size.
 - You click a folder in the treemap to see what it holds.
@@ -80,6 +88,7 @@ You stop it with `Ctrl-C`.
 - You right-click a row or a box to copy its full path.
 - You can right-click each part of the path in the top bar too.
 - The top bar has a button that copies the path of the shown folder.
+- The button next to it opens that folder in your file manager.
 - When you pick paths, the top bar shows their count and their full size.
 - It also shows a delete button.
 - That button brings up a check step that lists each path and the sum.
@@ -149,6 +158,7 @@ With the default flags, the tool gets the same sum as `du -x -s -B1`.
 - Each request must name a `loopback` host in its `Host` line.
 - That check stops a DNS `rebinding` trick.
 - Each API call needs the `random` key of this run.
+- The tool opens a path only when the scan found it.
 - The tool drops a delete request from a `foreign` `Origin`.
 - The tool will not delete a scan root.
 - It will not delete a path out of the roots.

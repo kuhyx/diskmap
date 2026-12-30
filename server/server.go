@@ -4,12 +4,14 @@
 // a loopback Host header (stops DNS rebinding); /api/* needs the per-run
 // token in X-Token (a custom header also forces a CORS preflight, which is
 // never answered); /api/delete also rejects a foreign Origin and any path
-// that is a scan root, outside the roots, or not in the scanned tree.
+// that is a scan root, outside the roots, or not in the scanned tree;
+// /api/open opens only what is in the scanned tree.
 package server
 
 import (
 	"encoding/json"
 	"io/fs"
+	"math"
 	"net"
 	"net/http"
 	"strconv"
@@ -29,6 +31,8 @@ type Server struct {
 	// ownership. Both are swapped out in tests.
 	elevate func(path string) error
 	owner   func(path string) bool
+	// open shows a path in its default app; nil when there is no xdg-open.
+	open func(path string) error
 
 	jobs    sync.Map // id -> *job, kept so a slow page can still ask
 	lastJob atomic.Int64
@@ -39,6 +43,7 @@ func New(opts scan.Options, token string, web fs.FS) *Server {
 	return &Server{
 		scanner: scan.Start(opts), token: token, web: web,
 		elevate: pkexecElevator(defaultPkexec()), owner: pacmanOwned,
+		open: xdgOpener(),
 	}
 }
 
@@ -60,6 +65,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/progress", s.api(s.progress))
 	mux.HandleFunc("GET /api/tree", s.api(s.treeHandler))
 	mux.HandleFunc("POST /api/delete", s.api(s.deleteHandler))
+	mux.HandleFunc("POST /api/open", s.api(s.openHandler))
 	mux.HandleFunc("GET /api/job", s.api(s.jobHandler))
 	return s.guard(mux)
 }
@@ -115,7 +121,7 @@ func writeJSON(w http.ResponseWriter, v any) {
 
 func (s *Server) progress(w http.ResponseWriter, _ *http.Request) {
 	p := s.scanner.Progress()
-	out := map[string]any{}
+	out := map[string]any{"open": s.open != nil}
 	if t := s.tree(); t != nil {
 		p.Files, p.Bytes = t.Totals() // these follow deletes
 		out["roots"] = t.Roots()
@@ -128,8 +134,16 @@ func (s *Server) progress(w http.ResponseWriter, _ *http.Request) {
 type Node struct {
 	scan.Entry
 	Kids     []*Node `json:"kids,omitempty"`
-	More     int     `json:"more,omitempty"`     // children left out by the limit
+	More     int     `json:"more,omitempty"`     // children left out: too small or over the limit
 	MoreSize int64   `json:"moreSize,omitempty"` // their total size
+	End      *End    `json:"end,omitempty"`
+}
+
+// End is the folder at the bottom of a chain in which each folder holds over
+// 95% of the one above it; the UI shows such a chain as one item.
+type End struct {
+	Path string `json:"path"`
+	Size int64  `json:"size"`
 }
 
 func intParam(r *http.Request, name string, def, lo, hi int) int {
@@ -151,27 +165,33 @@ func (s *Server) treeHandler(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if parts := intParam(r, "parts", 0, 0, 20000); parts > 0 {
+		// The map: all the way down to the files, without what is too small to
+		// see. Each level holds at most parts items, so this stays small.
+		writeJSON(w, build(t, e, math.MaxInt, math.MaxInt, max(1, e.Size/int64(parts))))
+		return
+	}
 	depth := intParam(r, "depth", 1, 0, 4)
 	limit := intParam(r, "limit", 500, 1, 5000)
-	writeJSON(w, build(t, e, depth, limit))
+	writeJSON(w, build(t, e, depth, limit, 0))
 }
 
-func build(t *scan.Tree, e *scan.Entry, depth, limit int) *Node {
+func build(t *scan.Tree, e *scan.Entry, depth, limit int, minSize int64) *Node {
 	n := &Node{Entry: *e}
-	if depth == 0 || !e.IsDir {
+	if !e.IsDir {
 		return n
 	}
-	kids := t.Children(e)
-	if len(kids) > limit {
-		n.More = len(kids) - limit
-		for _, k := range kids[limit:] {
-			n.MoreSize += k.Size
-		}
-		kids = kids[:limit]
+	if end := t.ChainEnd(e); end != nil {
+		n.End = &End{Path: end.Path, Size: end.Size}
 	}
+	if depth == 0 {
+		return n
+	}
+	kids, more, moreSize := t.Biggest(e, minSize, limit)
+	n.More, n.MoreSize = more, moreSize
 	n.Kids = make([]*Node, 0, len(kids))
 	for _, k := range kids {
-		n.Kids = append(n.Kids, build(t, k, depth-1, limit))
+		n.Kids = append(n.Kids, build(t, k, depth-1, limit, minSize))
 	}
 	return n
 }

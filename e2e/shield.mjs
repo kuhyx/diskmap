@@ -28,6 +28,8 @@ export async function shieldChecks({ root, pkMode, pkLog, rmLog }, { evalJS, sle
   fs.writeFileSync(pkMode, "cancel");
   await clickSel("#elevate");
   await waitFor(`!document.getElementById('confirm').open`);
+  // On a busy PC the prompt starts late and would read the next step's mode.
+  for (let i = 0; i < 100 && !fs.existsSync(pkLog); i++) await sleep(100);
   await sleep(300);
   check("S4 polkit cancel: dialog closes, nothing else, item still listed",
     !(await evalJS(`document.getElementById('results').open || document.getElementById('confirm').open`)) && exists(stuck) && (await rowPaths()).includes(stuck));

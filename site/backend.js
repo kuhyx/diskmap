@@ -37,7 +37,7 @@ window.fetch = async (url, opts) => {
     return Response.json({ progress: { files: scan.files, bytes: scan.root.size, ms: scan.ms, done: true }, roots: [scan.root.name] });
   }
   if (u.pathname === "/api/tree") {
-    const node = view(scan.root, q.get("path"), Number(q.get("depth")), Number(q.get("limit")));
+    const node = view(scan.root, q.get("path"), Number(q.get("depth")), Number(q.get("limit")), Number(q.get("parts")));
     return node ? Response.json(node) : new Response("", { status: 404 });
   }
   const out = JSON.parse(opts.body).paths.map((p) => remove(scan.root, p));

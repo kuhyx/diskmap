@@ -12,6 +12,8 @@ export function makeFixture(stamp) {
     fs.writeFileSync(p, Buffer.alloc(kb * 1024, 7));
   };
   mk("videos/a.mkv", 4000); mk("videos/b.mkv", 2500); mk("videos/clips/c.mp4", 1200);
+  // One subfolder holds over 95%: shown as "media / 2026 / 12".
+  mk("media/2026/12/film.mkv", 300); mk("media/2026/12/clip.mkv", 100); mk("media/old.txt", 4);
   const photos = `photos-${stamp}`;
   mk(`${photos}/x.jpg`, 900); mk(`${photos}/y.jpg`, 700); mk(`${photos}/z.png`, 300);
   mk(`trash-me-${stamp}.bin`, 600); mk(`perm-me-${stamp}.bin`, 500);
@@ -24,17 +26,18 @@ export function makeFixture(stamp) {
   }
   fs.chmodSync(path.join(root, "locked"), 0o555);
 
-  // Stand-in for pkexec so no real polkit prompt ever opens: it adds a line to
-  // the prompts file and then acts per the mode file (cancel = 126, noagent =
-  // 127, ok = run). Its rm logs each path and, like root, gets past a read-only
-  // folder, which is locked again after.
+  // Stand-in for pkexec so no real polkit prompt ever opens: it reads the mode
+  // file, adds a line to the prompts file and then acts per the mode (cancel =
+  // 126, noagent = 127, ok = run). Its rm logs each path and, like root, gets
+  // past a read-only folder, which is locked again after.
   const fakeDir = path.join(os.tmpdir(), `dm-e2e-pk-${stamp}`);
   fs.mkdirSync(fakeDir, { recursive: true });
   const pkMode = path.join(fakeDir, "mode"), pkLog = path.join(fakeDir, "prompts"), rmLog = path.join(fakeDir, "removed");
   const fakePk = path.join(fakeDir, "pkexec");
   fs.writeFileSync(fakePk, `#!/bin/sh
+mode="$(cat '${pkMode}')"
 echo prompt >> '${pkLog}'
-case "$(cat '${pkMode}')" in
+case "$mode" in
   cancel) exit 126 ;;
   noagent) echo 'Error executing command as another user: No authentication agent found.' >&2; exit 127 ;;
 esac
@@ -54,5 +57,8 @@ exit $code
   fs.writeFileSync(path.join(fakeDir, "pacman"), `#!/bin/sh
 for a; do case "$a" in */pkgfile.bin) echo fakepkg ;; esac; done
 `, { mode: 0o755 });
-  return { root, photos, fakeDir, pkMode, pkLog, rmLog, fakePk };
+  // Stand-in xdg-open: logs what it was asked to open.
+  const openLog = path.join(fakeDir, "opened");
+  fs.writeFileSync(path.join(fakeDir, "xdg-open"), `#!/bin/sh\necho "$1" >> '${openLog}'\n`, { mode: 0o755 });
+  return { openLog, root, photos, fakeDir, pkMode, pkLog, rmLog, fakePk };
 }

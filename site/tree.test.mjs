@@ -33,3 +33,12 @@ test("fileCount counts files only, and drops when a folder goes", () => {
   remove(t, "/d/sub");
   assert.equal(fileCount(t), 1);
 });
+
+test("parts goes down to the files, folds small items and names chain ends", () => {
+  const t = buildTree("/d", [["m/2026/12/film", 960], ["m/2026/12/clip", 30], ["m/old", 5], ["tiny", 1]]);
+  const v = view(t, "/d", 1, 1, 100);
+  assert.deepEqual([v.kids.length, v.more, v.moreSize], [1, 1, 1]);
+  assert.deepEqual(v.kids[0].end, { path: "/d/m/2026/12", size: 990 });
+  assert.equal(v.kids[0].kids[0].kids[0].kids[0].path, "/d/m/2026/12/film");
+  assert.equal(view(make(), "/data", 1, 9).kids[1].end, undefined);
+});

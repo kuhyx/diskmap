@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"math"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -111,26 +112,89 @@ func (t *Tree) find(path string) (*node, int) {
 
 // Children lists a directory's dirs and files, biggest first.
 func (t *Tree) Children(e *Entry) []*Entry {
+	kids, _, _ := t.Biggest(e, 0, math.MaxInt)
+	return kids
+}
+
+// Biggest lists at most limit children of at least minSize bytes, biggest
+// first, and counts and sums up the ones it leaves out.
+func (t *Tree) Biggest(e *Entry, minSize int64, limit int) (kids []*Entry, more int, moreSize int64) {
+	if e == nil || !e.IsDir {
+		return nil, 0, 0
+	}
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	n := e.dir
+	// Sorted as small values first: a folder can hold a million files, and
+	// making an Entry for each one that is then left out is slow.
+	type child struct {
+		size int64
+		name string
+		dir  *node
+		file int
+	}
+	all := make([]child, 0, len(n.dirs))
+	add := func(c child) {
+		if c.size < minSize {
+			more++
+			moreSize += c.size
+			return
+		}
+		all = append(all, c)
+	}
+	for _, d := range n.dirs {
+		add(child{d.size, d.name, d, -1})
+	}
+	for i, f := range n.files {
+		if f.size < minSize {
+			more++
+			moreSize += f.size
+			continue
+		}
+		add(child{f.size, n.fileName(f), n, i})
+	}
+	sort.SliceStable(all, func(i, j int) bool {
+		if all[i].size != all[j].size {
+			return all[i].size > all[j].size
+		}
+		return all[i].name < all[j].name
+	})
+	if len(all) > limit {
+		for _, c := range all[limit:] {
+			more++
+			moreSize += c.size
+		}
+		all = all[:limit]
+	}
+	kids = make([]*Entry, len(all))
+	for i, c := range all {
+		kids[i] = t.entry(c.dir, c.file)
+	}
+	return kids, more, moreSize
+}
+
+// ChainEnd follows e down for as long as one subfolder holds over 95% of its
+// folder and returns the last one, or nil when e has no such subfolder.
+func (t *Tree) ChainEnd(e *Entry) *Entry {
 	if e == nil || !e.IsDir {
 		return nil
 	}
 	t.mu.RLock()
 	defer t.mu.RUnlock()
-	n := e.dir
-	out := make([]*Entry, 0, len(n.dirs)+len(n.files))
-	for _, d := range n.dirs {
-		out = append(out, t.entry(d, -1))
-	}
-	for i := range n.files {
-		out = append(out, t.entry(n, i))
-	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Size != out[j].Size {
-			return out[i].Size > out[j].Size
+	end := e.dir
+	for next := end; next != nil; {
+		end, next = next, nil
+		for _, d := range end.dirs {
+			if !d.mount && d.size > end.size/100*95+end.size%100*95/100 {
+				next = d
+				break
+			}
 		}
-		return out[i].Name < out[j].Name
-	})
-	return out
+	}
+	if end == e.dir {
+		return nil
+	}
+	return t.entry(end, -1)
 }
 
 // Totals returns the files and bytes in the tree now, so without what was

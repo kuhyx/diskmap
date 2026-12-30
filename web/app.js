@@ -4,13 +4,16 @@
 import { $, TOKEN, api, fmtBytes, fmtNum, state } from "./base.js";
 import { setupCopy } from "./copy.js";
 import { setupDelete } from "./delete.js";
-import { colorFor, layout } from "./treemap.js";
+import { openPath, setupOpen } from "./open.js";
+import { chainName, colorFor, layout, target } from "./treemap.js";
 
 // ---- progress -------------------------------------------------------------
 
 async function showProgress() {
   const res = await api("/api/progress");
   const p = res.progress;
+  state.canOpen = !!res.open;
+  $("opendir").hidden = !state.canOpen;
   $("pfiles").textContent = fmtNum(p.files);
   $("pbytes").textContent = fmtBytes(p.bytes);
   $("ptime").textContent = `${(p.ms / 1000).toFixed(1)} s`;
@@ -87,16 +90,19 @@ function renderList(node) {
   tbody.replaceChildren();
   const max = node.kids?.[0]?.size || 1;
   for (const k of node.kids || []) {
+    // The row of a chain counts all of its first folder, but stands for the
+    // folder at its end: that is what a click, a tick or a copy takes.
+    const t = target(k);
     const tr = document.createElement("tr");
-    tr.dataset.path = k.path;
+    tr.dataset.path = t.path;
     tr.classList.add("tap");
-    tr.setAttribute("aria-selected", state.sel.has(k.path));
-    if (state.failed.has(k.path)) tr.classList.add("failed");
+    tr.setAttribute("aria-selected", state.sel.has(t.path));
+    if (state.failed.has(t.path)) tr.classList.add("failed");
     const chk = document.createElement("input");
     chk.type = "checkbox";
-    chk.checked = state.sel.has(k.path);
-    chk.setAttribute("aria-label", `Select ${k.path}`);
-    chk.onclick = (ev) => { ev.stopPropagation(); toggleSel(k); };
+    chk.checked = state.sel.has(t.path);
+    chk.setAttribute("aria-label", `Select ${t.path}`);
+    chk.onclick = (ev) => { ev.stopPropagation(); toggleSel(t); };
     const cells = [
       ["chk", chk],
       ["size", fmtBytes(k.size)],
@@ -110,10 +116,16 @@ function renderList(node) {
       if (content instanceof Node) td.append(content);
       else if (cls === "size" || cls === "count") td.textContent = content;
       else td.innerHTML = content;
-      if (cls === "name") td.append(k.name);
+      if (cls === "name") td.append(chainName(k));
       tr.append(td);
     }
-    tr.onclick = () => (k.dir && !k.mount ? go(k.path) : toggleSel(k));
+    tr.onmousedown = (ev) => { if (ev.detail > 1) ev.preventDefault(); }; // fast clicks must not mark the name
+    tr.onclick = (ev) => {
+      if (ev.ctrlKey || ev.metaKey || k.mount || (!k.dir && !state.canOpen)) { toggleSel(t); return; }
+      for (const other of tbody.children) other.classList.toggle("hit", other === tr);
+      if (k.dir) go(t.path);
+      else if (ev.detail < 2) openPath(k.path); // fast clicks down the folders must not open a file
+    };
     tbody.append(tr);
   }
   if (node.more) {
@@ -167,8 +179,9 @@ function drawMap() {
   ctx.scale(dpr, dpr);
   ctx.fillStyle = "#211D1B";
   ctx.fillRect(0, 0, width, height);
-  if (!state.map) return;
+  setHover(null);
   state.rects = [];
+  if (!state.map) return;
   layout(state.map, 0, 0, width, height, 0, state.rects);
   ctx.font = "13px system-ui, sans-serif";
   ctx.textBaseline = "top";
@@ -179,27 +192,32 @@ function drawMap() {
     ctx.strokeStyle = "#211D1B";
     ctx.lineWidth = 1;
     ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-    if (k && state.sel.has(k.path)) {
-      ctx.strokeStyle = "#B8862E";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(r.x + 1.5, r.y + 1.5, r.w - 3, r.h - 3);
-    }
-    if (k && r.w > 50 && r.h > 18) {
+    if (k && !r.bare && (k.dir ? r.head : r.w > 50 && r.h > 18)) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(r.x, r.y, r.w, r.h);
       ctx.clip();
       ctx.fillStyle = k.dir ? "#ECEAE9" : "#211D1B";
-      ctx.fillText(k.name, r.x + 4, r.y + 4);
+      ctx.fillText(chainName(k), r.x + 4, r.y + 4);
       ctx.restore();
     }
   }
-  if (state.hover) {
-    const r = state.hover;
-    ctx.strokeStyle = "#ECEAE9";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+  // Picked boxes last: the files in a folder would paint over its frame.
+  ctx.strokeStyle = "#B8862E";
+  ctx.lineWidth = 3;
+  for (const r of state.rects) {
+    if (r.node && state.sel.has(r.node.path)) ctx.strokeRect(r.x + 1.5, r.y + 1.5, r.w - 3, r.h - 3);
   }
+}
+
+// setHover frames a box with an element over the canvas, so moving the mouse
+// never repaints thousands of boxes. Without a box the tooltip goes too.
+function setHover(r) {
+  state.hover = r;
+  if (!r) $("tip").hidden = true;
+  const f = $("hover");
+  f.hidden = !r;
+  if (r) Object.assign(f.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
 }
 
 function hit(ev) {
@@ -218,19 +236,22 @@ function setupMap() {
   canvas.addEventListener("mousemove", (ev) => {
     const h = hit(ev);
     const r = h?.r ?? null;
-    if (r !== state.hover) { state.hover = r; drawMap(); }
-    if (!h) { tip.hidden = true; return; }
-    const k = r.node;
-    tip.textContent = k ? `${k.path}  ·  ${fmtBytes(k.size)}` : `+${fmtNum(state.map.more)} · ${fmtBytes(state.map.moreSize)}`;
+    if (r !== state.hover) setHover(r);
+    if (!r) return;
+    const k = r.node && target(r.node);
+    tip.textContent = k ? `${k.path}  ·  ${fmtBytes(k.size)}`
+      : `${r.parent.path}  ·  +${fmtNum(r.parent.more)} · ${fmtBytes(r.parent.moreSize)}`;
     tip.hidden = false;
     const wrap = $("mapwrap").getBoundingClientRect();
     tip.style.left = `${Math.min(h.px + 14, wrap.width - tip.offsetWidth - 4)}px`;
     tip.style.top = `${Math.min(h.py + 14, wrap.height - tip.offsetHeight - 4)}px`;
   });
-  canvas.addEventListener("mouseleave", () => { tip.hidden = true; state.hover = null; drawMap(); });
+  canvas.addEventListener("mouseleave", () => setHover(null));
   canvas.addEventListener("click", (ev) => {
-    const k = hit(ev)?.r.node;
-    if (!k) return;
+    const r = hit(ev)?.r;
+    if (!r) return;
+    if (!r.node) { if (r.parent !== state.map) go(r.parent.path); return; } // small items: show them in the list
+    const k = target(r.node);
     if (ev.ctrlKey || ev.metaKey || !k.dir || k.mount) toggleSel(k);
     else go(k.path);
   });
@@ -245,19 +266,21 @@ let renders = 0;
 
 async function render() {
   const nr = ++renders;
-  const [list, map] = await Promise.all([
-    api(`/api/tree?depth=1&limit=1000&path=${encodeURIComponent(state.path)}`),
-    api(`/api/tree?depth=3&limit=120&path=${encodeURIComponent(state.path)}`),
-  ]).catch(() => [null, null]);
+  const at = encodeURIComponent(state.path);
+  const { width, height } = $("map").getBoundingClientRect();
+  const parts = Math.max(1000, Math.round((width * height) / 64)); // leave out boxes under 8 x 8 px
+  const mapped = api(`/api/tree?parts=${parts}&path=${at}`).catch(() => null);
+  const list = await api(`/api/tree?depth=1&limit=1000&path=${at}`).catch(() => null);
   if (nr !== renders) return; // a newer render is on its way
   const home = roots.length === 1 ? roots[0] : "";
   if (!list) { if (state.path !== home) go(home); return; }
   crumbs(state.path, roots);
   $("up").disabled = state.path === "" || (roots.length === 1 && state.path === roots[0]);
-  $("copydir").disabled = state.path === "";
+  $("copydir").disabled = $("opendir").disabled = state.path === "";
   renderList(list);
+  const map = await mapped; // the list does not wait for it
+  if (nr !== renders) return;
   state.map = map;
-  state.hover = null;
   drawMap();
   document.body.dataset.path = state.path;
 }
@@ -269,6 +292,7 @@ async function main() {
   setupMap();
   setupDelete(refresh, syncSel);
   setupCopy(hit);
+  setupOpen();
   $("up").onclick = () => go(parentOf(state.path, roots));
   roots = await pollProgress();
   if (!state.path) state.path = roots.length === 1 ? roots[0] : "";

@@ -7,6 +7,7 @@ export const state = (window.diskmapState = {
   path: decodeURIComponent(location.hash.slice(1)),
   sel: new Map(), // path -> size
   failed: new Set(),
+  canOpen: false, // the server can open a path in its default app
   map: null, // last treemap payload
   rects: [], // drawn rects, deepest last
   hover: null,

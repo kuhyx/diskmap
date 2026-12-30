@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { openBrowser } from "./browser.mjs";
 import { copyChecks } from "./copy.mjs";
+import { openChecks } from "./open.mjs";
 import { makeFixture } from "./fixture.mjs";
 import { shieldChecks } from "./shield.mjs";
 
@@ -75,10 +76,13 @@ try {
   check("C6 rect area proportional to size", Math.max(...ratio) / Math.min(...ratio) < 1.02, JSON.stringify(areas));
   await click(box.x, box.y);
   check("C6 click drills into folder", await waitFor(`document.body.dataset.path === ${JSON.stringify(path.join(root, photos))}`));
+  check("C6 the tooltip does not stay over the new map", await evalJS(`document.getElementById("tip").hidden`));
   await evalJS(`document.querySelector('#crumbs button[data-path="${root}"]').click(), true`);
   await waitFor(`document.body.dataset.path === ${JSON.stringify(root)}`);
 
   await copyChecks(fixture, page, { url, check });
+
+  await openChecks(fixture, page, { check });
 
   // Selection + cancel.
   const tName = path.join(root, `trash-me-${stamp}.bin`);

@@ -46,20 +46,36 @@ function chain(root, path) {
 }
 
 // view answers /api/tree: the node at path with depth levels below it.
-export function view(root, path, depth, limit) {
+// parts asks for the map: the whole depth, without items under 1/parts of it.
+export function view(root, path, depth, limit, parts = 0) {
   const node = chain(root, path)?.at(-1);
-  return node ? entry(node, path, depth, limit) : null;
+  if (!node) return null;
+  return parts ? entry(node, path, Infinity, Infinity, node.size / parts) : entry(node, path, depth, limit, 0);
 }
 
-function entry(n, path, depth, limit) {
+// chainEnd is ChainEnd of scan/tree.go: the last of the folders that each hold
+// over 95% of the one above.
+function chainEnd(n, path) {
+  let end = null;
+  for (let k = n; (k = k.kids?.find((c) => c.kids && c.size > k.size * 0.95));) {
+    path = join(path, k.name);
+    end = { path, size: k.size };
+  }
+  return end;
+}
+
+function entry(n, path, depth, limit, min) {
   const e = { name: n.name, path, size: n.size, count: n.count, dir: !!n.kids };
+  const end = chainEnd(n, path);
+  if (end) e.end = end;
   if (!n.kids || depth === 0) return e;
-  const rest = n.kids.slice(limit);
+  const big = n.kids.filter((k) => k.size >= min).slice(0, limit);
+  const rest = n.kids.slice(big.length); // biggest first, so what is left out is the tail
   if (rest.length) {
     e.more = rest.length;
     e.moreSize = rest.reduce((a, k) => a + k.size, 0);
   }
-  e.kids = n.kids.slice(0, limit).map((k) => entry(k, join(path, k.name), depth - 1, limit));
+  e.kids = big.map((k) => entry(k, join(path, k.name), depth - 1, limit, min));
   return e;
 }
 
