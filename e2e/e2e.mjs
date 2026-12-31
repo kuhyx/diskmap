@@ -129,9 +129,9 @@ try {
   await clickSel("#perm");
   await waitFor(`!document.querySelector('#rows tr[data-path="${pName}"]')`);
   check("C10 permanent needs second press; gone and not in trash", armed && stillThere && !exists(pName) && !exists(path.join(trashFiles, path.basename(pName))));
-  check("C10 file and byte totals in the header drop", ...await drops(was, 1));
+  check("C10 file and byte totals drop", ...await drops(was, 1));
 
-  // A shred too big to be instant: the row goes at once, the header shows the
+  // A shred too big to be instant: the row goes at once, the page shows the
   // progress until the disk is done, and the page then shows the new total.
   const many = path.join(root, "many");
   was = await totals();
@@ -159,7 +159,7 @@ try {
   check("C12 big shred: progress shown until the disk is done", big.shown < 200 && big.values.length > 0 && rising && !exists(many),
     JSON.stringify({ shown: big.shown, end: big.end, steps: new Set(big.values).size, text: big.text }));
 
-  check("C12 big shred: file and byte totals in the header drop", ...await drops(was, 40000));
+  check("C12 big shred: file and byte totals drop", ...await drops(was, 40000));
 
   await shieldChecks(fixture, page, { sel, check, exists });
 

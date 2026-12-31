@@ -16,7 +16,7 @@ for old, new in (
     ("{{TOKEN}}", "site"),
     (app, '<link rel="stylesheet" href="site.css">\n<meta name="description" content="See what fills a folder.">\n'
           '<script type="module" src="backend.js"></script>\n' + app),
-    ("<main>", pathlib.Path("site/bar.html").read_text() + "<main>"),
+    ('  <div id="tools">\n', '  <div id="tools">\n' + pathlib.Path("site/bar.html").read_text()),
 ):
     assert html.count(old) == 1, old
     html = html.replace(old, new)

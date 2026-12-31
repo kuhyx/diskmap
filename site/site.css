@@ -1,9 +1,3 @@
-/* Browser version only: the folder bar and touch-sized rows. */
-#sitebar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); color: var(--text-muted); }
+/* Browser version only: the folder buttons and touch-sized rows. */
+#sitebar { display: flex; flex-wrap: wrap; align-items: center; flex: 1 0 100%; order: 1; gap: var(--space-2); color: var(--text-muted); }
 td { height: 44px; }
-/* On a phone the path gets its own row, else a deep one is squeezed beside the totals. */
-@media (max-width: 600px) {
-  #progress { margin-right: auto; }
-  #crumbs { order: 1; flex: 1 0 100%; }
-  #sel { order: 2; }
-}

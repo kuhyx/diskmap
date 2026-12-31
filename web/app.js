@@ -285,7 +285,7 @@ async function render() {
   document.body.dataset.path = state.path;
 }
 
-// refresh follows a delete: the list, the map and the totals in the header.
+// refresh follows a delete: the list, the map and the totals under it.
 const refresh = () => Promise.all([render(), showProgress().catch(() => {})]);
 
 async function main() {

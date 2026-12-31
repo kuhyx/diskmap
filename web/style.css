@@ -6,12 +6,13 @@ body {
   font: var(--text-body)/1.4 var(--font-sans);
   display: flex; flex-direction: column;
 }
-header {
-  display: flex; align-items: center; gap: var(--space-3);
-  padding: var(--space-2) var(--space-3); background: var(--surface-1);
-  border-bottom: 1px solid var(--border); min-height: 56px; flex-wrap: wrap;
+/* The page has no top bar: the path, buttons and totals stand under the list. */
+#side { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
+#tools {
+  display: flex; align-items: center; gap: var(--space-2) var(--space-3); flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border);
 }
-#crumbs { display: flex; flex-wrap: wrap; gap: var(--space-1); flex: 1; min-width: 0; }
+#crumbs { display: flex; flex-wrap: wrap; gap: var(--space-1); flex: 1 0 100%; order: -1; min-width: 0; }
 #crumbs .sep { color: var(--text-muted); align-self: center; }
 #progress, #sel, #wipe { display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 #sel { color: var(--text); }
@@ -20,7 +21,7 @@ header {
 #progress svg { width: 22px; height: 22px; fill: var(--success); }
 
 main { flex: 1; display: grid; grid-template-columns: minmax(360px, 2fr) 3fr; min-height: 0; }
-#list { overflow: auto; border-right: 1px solid var(--border); }
+#list { flex: 1; min-height: 0; overflow: auto; }
 table { width: 100%; }
 td { white-space: nowrap; }
 tr.failed td { background: color-mix(in srgb, var(--danger) 16%, transparent); }
@@ -71,7 +72,7 @@ dialog.armed #dotrash { display: none; }
 
 @media (max-width: 900px) {
   main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
-  #list { border-right: 0; border-bottom: 1px solid var(--border); }
+  #side { border-right: 0; border-bottom: 1px solid var(--border); }
   td.count, td.share { display: none; }
 }
 button svg { fill: currentcolor; }

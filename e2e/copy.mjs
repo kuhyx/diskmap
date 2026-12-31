@@ -1,5 +1,5 @@
 // Copy-path checks: right-click menu on a row, a treemap box and a breadcrumb,
-// and the header button. Reads the headless browser's own clipboard.
+// and the button. Reads the headless browser's own clipboard.
 import path from "node:path";
 
 export async function copyChecks({ root, photos }, page, { url, check }) {
@@ -47,7 +47,7 @@ export async function copyChecks({ root, photos }, page, { url, check }) {
   await click(btn.x, btn.y);
   await sleep(100);
   got = await clip();
-  check("C14 header button copies the shown folder", got === root, got);
+  check("C14 button copies the shown folder", got === root, got);
 
   await rightClick(await at(`#rows tr[data-path="${videos}"] td.name`));
   const opened = await menuOpen();

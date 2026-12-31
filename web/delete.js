@@ -30,7 +30,7 @@ function openConfirm() {
 
 const ICON_OWNED = '<svg class="owned" viewBox="0 0 24 24" role="img" aria-label="Owned by a package"><path d="M1 21h22L12 2zm12-3h-2v-2h2zm0-4h-2v-4h2z"/></svg>';
 
-// syncJobs shows all running deletes as one bar in the header. A single big
+// syncJobs shows all running deletes as one bar under the list. A single big
 // file or a root prompt has no steps to count, so the bar then just moves.
 function syncJobs() {
   let removed = 0, total = 0;

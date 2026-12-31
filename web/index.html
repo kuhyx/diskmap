@@ -15,7 +15,14 @@
 <script type="module" src="vendor/kuhy-credit/kuhy-credit.js"></script>
 </head>
 <body>
-<header>
+<main>
+  <div id="side">
+  <section id="list" aria-label="Biggest first">
+    <table>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+  <div id="tools">
   <button id="up" class="icon-btn" aria-label="Up one folder" data-tip="Up">
     <svg viewBox="0 0 24 24"><path d="M12 5l-7 7h4v7h6v-7h4z"/></svg>
   </button>
@@ -48,13 +55,8 @@
     </button>
   </div>
 <kuhy-credit placement="below"></kuhy-credit>
-</header>
-<main>
-  <section id="list" aria-label="Biggest first">
-    <table>
-      <tbody id="rows"></tbody>
-    </table>
-  </section>
+  </div>
+  </div>
   <section id="mapwrap" aria-label="Treemap">
     <canvas id="map" class="tap"></canvas>
     <div id="hover" hidden></div>

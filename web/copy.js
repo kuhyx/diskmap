@@ -1,5 +1,5 @@
 // Copy a full path: a right-click menu on rows, treemap boxes and breadcrumbs,
-// and a header button for the shown folder.
+// and a button for the shown folder.
 
 import { $, state } from "./base.js";
 import { target } from "./treemap.js";
