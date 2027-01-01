@@ -91,6 +91,11 @@ func (t *tracker) openFiles() {
 }
 
 func (t *tracker) graphics(p *tracked, dt float64, seen map[string]bool) {
+	if t.gpuUse != nil {
+		u, ok := t.gpuUse[p.PID]
+		p.GPU, p.VRAM, p.GPUOpen = u.load, u.mem, p.GPUOpen || ok
+		return
+	}
 	p.GPU, p.VRAM = 0, 0
 	var busy float64
 	for _, f := range p.gpuFiles {

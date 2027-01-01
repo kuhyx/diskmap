@@ -30,6 +30,10 @@ try {
     check(`${part} fits`, await evalJS(`document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight`));
     await shot(`pc-${part}`);
   }
+  if (fs.existsSync("/run/diskmap/gpu.json")) {
+    await evalJS(`document.querySelector('[data-part="gpu"]').click(), true`);
+    check("the GPU has a load", await drawn("gpu/1h") && await evalJS(`pcView.h.s.gpu.mean.some((v) => Number.isFinite(v)) && [...document.querySelectorAll("#facts dt")].some((t) => t.textContent === "Load")`));
+  }
   await evalJS(`document.querySelector('button[data-part="cpu"]').click(), true`);
   for (const range of ["1d", "1mo", "1y"]) {
     const from = Date.now();

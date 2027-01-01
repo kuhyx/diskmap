@@ -15,6 +15,7 @@ type gpu struct {
 	Driver string `json:"driver"`
 	dir    string // .../card0/device
 	node   string
+	feed   gpuFeed
 }
 
 // findGPU takes the first card; the sensors of a second one still show up.
@@ -37,6 +38,7 @@ func findGPU(sys, dev string) *gpu {
 			if len(nodes) > 0 {
 				g.node = filepath.Join(dev, "dri", filepath.Base(nodes[0]))
 			}
+			g.feed.path = GPUFeedPath
 		}
 		return g
 	}
@@ -82,7 +84,7 @@ func param(node *os.File, id uint64) (float64, bool) {
 }
 
 // read adds the numbers of the card that its driver gives out. nouveau tells
-// the memory in use but not the load, so there "gpu" stays out.
+// everyone the memory in use, but the load only to root: see GPUFeed.
 func (g *gpu) read(s map[string]float64) {
 	// Asking a sleeping card for numbers would wake it up.
 	if g == nil || readText(filepath.Join(g.dir, "power/runtime_status")) == "suspended" {
@@ -103,6 +105,7 @@ func (g *gpu) read(s map[string]float64) {
 	if g.node == "" {
 		return
 	}
+	put("gpu", g.feed.load, g.feed.use != nil)
 	if node, err := os.OpenFile(g.node, os.O_RDWR, 0); err == nil {
 		defer node.Close()
 		v, ok := param(node, paramVRAMUsed)

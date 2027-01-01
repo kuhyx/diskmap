@@ -78,6 +78,7 @@ type tracker struct {
 	socks   map[uint32]sock
 	owner   map[uint32]int // socket -> pid
 	scanned time.Time
+	gpuUse  map[int]gpuUse // from the root helper, which sees all users
 }
 
 func newTracker(dir string) tracker {

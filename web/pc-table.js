@@ -75,7 +75,7 @@ export function processes(list, find, again) {
     return {
       title: p.cmd,
       cells: [[p.name.toLowerCase(), name], [p.pid, `${p.pid}`], [p.user, p.user], [p.cpu, p.cpu ? percent(p.cpu * 100) : ""], [p.mem, p.mem ? bytes(p.mem) : ""],
-        [p.swap, p.swap ? bytes(p.swap) : ""], [disk, disk ? rate(disk) : ""], [net, net ? rate(net) : ""], [p.gpuOpen ? 1 : 0, p.gpuOpen ? "yes" : ""], [p.threads, `${p.threads}`], [age, span(age)]],
+        [p.swap, p.swap ? bytes(p.swap) : ""], [disk, disk ? rate(disk) : ""], [net, net ? rate(net) : ""], [p.gpuOpen ? 1 + (p.gpu || 0) : 0, p.gpu >= 0.1 ? percent(p.gpu) : p.gpuOpen ? "open" : ""], [p.threads, `${p.threads}`], [age, span(age)]],
     };
   });
   table("procs", ["Process", "PID", "User", "CPU", "RAM", "Swap", "Disk", "Network", "GPU", "Threads", "Age"], rows, [3, -1], again);

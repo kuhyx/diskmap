@@ -67,6 +67,10 @@ func (s *Sampler) Next() Sample {
 	s.counters(n, dt)
 	s.devices(n, dt)
 	s.stalls(n, dt)
+	s.gpuUse = nil
+	if s.gpu != nil && s.gpu.feed.path != "" && s.gpu.feed.next() {
+		s.gpuUse = s.gpu.feed.use
+	}
 	s.hardware(n, dt)
 	procs, apps := s.look(dt, first)
 	if !first {

@@ -150,7 +150,7 @@ The disk map has a link to the same page.
 - The last row lists each process, and the `Find` box finds one.
 
 The tool checks your PC each 5 seconds and keeps the past.
-It needs no root for that.
+It needs no root for that, except for the GPU on `nouveau`.
 It keeps the last 2 days in steps of 10 seconds.
 It keeps each hour for good.
 It saves the past in `~/.local/state/diskmap/history`.
@@ -166,9 +166,12 @@ The `--import` flag reads the past that `netdata` and `atop` kept.
 
 The tool does not know some things:
 
-- `nouveau` hides the load of the GPU.
-- It also hides how much of the GPU each program takes.
-- So the `Open` list shows which programs hold the GPU.
+- `nouveau` tells just root the load of the GPU and what each program takes.
+- So `scripts/install_recorder.sh` adds a small root service, `diskmap-gpu`.
+- It reads when the kernel starts and ends each GPU job.
+- It changes no driver, and it writes just `/run/diskmap/gpu.json`.
+- Without it, the `Open` list shows which programs hold the GPU.
+- The GPU memory of a program may count some RAM that the GPU uses.
 - The tool finds the program just for the `TCP` data of your user.
 - It lists the rest as `Unknown`.
 

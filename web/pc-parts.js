@@ -89,8 +89,8 @@ export const PARTS = {
     facts: (s) => [["Load", s.gpu, percent], ["Memory", s["gpu.mem"], bytes], ["Size", s["gpu.size"], bytes], ["Heat", s["temp:GPU"], degrees], ["Hotspot", s["temp:GPU hot spot"], degrees],
       ["Power", s["gpu.watt"], (v) => `${Math.round(v)} W`], ["Fan", s["fan:GPU fan"], turns]],
     sort: 0,
-    cols: [column("Open", (a) => a[F.gpuOpen], (v) => percent(Math.min(100, v * 100))), column("Load", (a) => a[F.gpu], percent), column("Memory", (a) => a[F.vram], bytes)],
-    // The driver is named, as some (nouveau) tell neither the load nor who takes what.
+    cols: [column("Load", (a) => a[F.gpu], percent), column("Memory", (a) => a[F.vram], bytes), column("Open", (a) => a[F.gpuOpen], (v) => percent(Math.min(100, v * 100)))],
+    // The driver is named, as nouveau tells the load only with the diskmap-gpu service.
     note: (f) => (f.gpu ? `${f.gpu} · ${f.driver}` : ""),
   },
   net: {

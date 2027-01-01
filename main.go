@@ -4,12 +4,16 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 
+	"github.com/kuhyx/diskmap/pc"
 	"github.com/kuhyx/diskmap/scan"
 )
 
@@ -30,7 +34,17 @@ func main() {
 	watch := flag.Bool("pc", false, "open the page that tracks the PC: CPU, RAM, GPU, network, disks, heat")
 	record := flag.Bool("record", false, "write the PC's history until stopped, without a page")
 	imports := flag.Bool("import", false, "fill the history from before the recorder from netdata and atop, then exit")
+	gpuFeed := flag.Bool("gpu-feed", false, "as root: tell the recorder what nouveau tells only to root")
 	flag.Parse()
+	if *gpuFeed {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := pc.GPUFeed(ctx); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(roots) == 0 {
 		roots = rootList{"/", "/home"}
 	}
