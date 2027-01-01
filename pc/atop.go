@@ -139,7 +139,10 @@ func parseAtop(in io.Reader, share func(string) float64, each func(Row)) error {
 func (b *atopBlock) done() Row {
 	capTo(b.row.A, Read, b.read)
 	capTo(b.row.A, Write, b.write)
-	busy := b.row.S["cpu"][0]/100*float64(len(b.row.C)) - sum(b.row.A, CPU)
+	// atop can book all a program ever did on the look at which it ended.
+	all := b.row.S["cpu"][0] / 100 * float64(len(b.row.C))
+	capTo(b.row.A, CPU, all)
+	busy := all - sum(b.row.A, CPU)
 	b.row.A[Untraced] = App{CPU: max(0, busy), CPUPeak: max(0, busy)}
 	return b.row
 }

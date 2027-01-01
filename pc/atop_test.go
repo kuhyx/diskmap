@@ -76,3 +76,17 @@ func TestAppName(t *testing.T) {
 		}
 	}
 }
+
+func TestAtopProgramsFitTheCPU(t *testing.T) {
+	// It ran for days, and atop books all of it on the look at which it ended.
+	in := atopText("CPU 100 2 3000 9000 0 108000 0 0 0 0 0",
+		"cpu 100 0 3000 9000 0 48000 0 0 0 0 0", "cpu 100 1 0 0 0 60000 0 0 0 0 0",
+		"PRC 10 (relay) E 100 9000000 1000 0 120 0 0 1 0 10 y 0", "SEP")
+	if err := parseAtop(strings.NewReader(in), func(string) float64 { return 0.5 }, func(r Row) {
+		if a := r.A["relay"]; math.Abs(a[CPU]-0.2) > 1e-6 || a[CPUPeak] != a[CPU] {
+			t.Errorf("%v cores, peak %v", a[CPU], a[CPUPeak])
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
