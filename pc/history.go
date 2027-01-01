@@ -85,31 +85,37 @@ func (s *Store) History(from, to int64, points int) *History {
 		h.T = append(h.T, from+int64(i)*step)
 	}
 	steps, all := make([]*acc, n), newAcc()
-	put := func(t tier) func(Row) {
-		return func(r Row) {
-			spread(r, t.step, step, func(at int64, part Row) {
-				if i := int((at - from) / step); at >= from && i < n {
-					if steps[i] == nil {
-						steps[i] = newAcc()
-					}
-					steps[i].add(part)
-					all.add(part)
+	add := func(r Row, length int64) {
+		spread(r, length, step, func(at int64, part Row) {
+			if i := int((at - from) / step); at >= from && i < n {
+				if steps[i] == nil {
+					steps[i] = newAcc()
 				}
-			})
-		}
+				steps[i].add(part)
+				all.add(part)
+			}
+		})
 	}
 	lo, hi := to, from // what has been read so far
 	take := func(t tier, a, b int64) {
 		if a >= b {
 			return
 		}
-		add := put(t)
 		s.read(t, a, b, false, func(r Row) {
-			if r.T < a && a > from || r.T+t.step > b && b < to {
-				return // the other tier has this stretch
+			start, end := r.T, r.T+t.step
+			if a > from { // the other tier has what is before a, or after b
+				start = max(start, a)
 			}
-			lo, hi = min(lo, r.T), max(hi, r.T+t.step)
-			add(r)
+			if b < to {
+				end = min(end, b)
+			}
+			if start >= end {
+				return
+			}
+			lo, hi = min(lo, start), max(hi, end)
+			r.D *= float64(end-start) / float64(t.step)
+			r.T = start
+			add(r, end-start)
 		})
 	}
 	take(tiers[best], from, to)

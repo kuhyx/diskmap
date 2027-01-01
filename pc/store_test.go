@@ -100,3 +100,30 @@ func TestLiveLook(t *testing.T) {
 		t.Errorf("programs use %v of %v cores", sum(x.A, CPU), busy)
 	}
 }
+
+func TestHistoryFillsUpToTheFirstFineRow(t *testing.T) {
+	s := Open(t.TempDir())
+	quarter := int64(1800000000) / 900 * 900
+	// The fine rows begin 10 minutes into a quarter that an import covers.
+	name := dayName(quarter)
+	if err := s.writeDay(tiers[2], name, "atop", []Row{{T: quarter, D: 900, S: map[string]Stat{"cpu": {30, 30}}}}); err != nil {
+		t.Fatal(err)
+	}
+	var fine []Row
+	for at := quarter + 600; at < quarter+900; at += 10 {
+		fine = append(fine, Row{T: at, D: 10, S: map[string]Stat{"cpu": {70, 70}}})
+	}
+	if err := s.writeDay(tiers[0], name, "fine", fine); err != nil {
+		t.Fatal(err)
+	}
+	h := s.History(quarter, quarter+900, 90)
+	for i, v := range h.S["cpu"].Mean {
+		want := 30.0
+		if h.T[i] >= quarter+600 {
+			want = 70
+		}
+		if math.Abs(v-want) > 0.01 {
+			t.Fatalf("%d s in: %v, want %v", h.T[i]-quarter, v, want)
+		}
+	}
+}
