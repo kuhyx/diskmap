@@ -29,9 +29,9 @@
     <section id="past" aria-label="Over time">
       <div id="legend"></div>
       <div id="plot">
-        <canvas id="chart" role="img" aria-label="Use over time, by program"></canvas>
+        <canvas id="chart" tabindex="0" role="application" aria-label="Use over time, by program. Left and right arrows read a moment, Shift with an arrow marks a span, Enter looks closer, Escape clears."></canvas>
         <div id="pick" hidden></div>
-        <div id="tip" class="tooltip" role="tooltip" hidden></div>
+        <div id="tip" class="tooltip" role="tooltip" aria-live="polite" hidden></div>
       </div>
       <div id="when">
         <div id="ranges" class="segmented" role="group" aria-label="Time shown"></div>

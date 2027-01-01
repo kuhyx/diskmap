@@ -171,6 +171,51 @@ function setupChart() {
     if (to - from >= 60) setRange(view.range, [from, to]);
   };
   canvas.onpointerleave = canvas.onpointercancel = () => { start = null; pick.hidden = tip.hidden = true; };
+  setupChartKeys(canvas, pick, tip);
+}
+
+// Looks closer without a drag: a quarter of the time shown, round one moment.
+function zoomAround(t) {
+  const half = Math.max(30, Math.round((view.h.to - view.h.from) / 8));
+  setRange(view.range, [Math.floor(t - half), Math.ceil(t + half)]);
+}
+
+// The keys do what the mouse does: read a moment, mark a span, look closer.
+function setupChartKeys(canvas, pick, tip) {
+  let cur = null, mark = null;
+  const clear = () => { cur = mark = null; pick.hidden = tip.hidden = true; };
+  const px = (i) => {
+    const { from, to, step, t } = view.h;
+    const part = Math.min(1, Math.max(0, (t[i] + step / 2 - from) / (to - from)));
+    return PAD.left + part * (canvas.clientWidth - PAD.left - PAD.right);
+  };
+  canvas.ondblclick = (ev) => {
+    if (view.h) zoomAround(timeAt(view.h, canvas.clientWidth, ev.clientX - canvas.getBoundingClientRect().left));
+  };
+  canvas.onblur = clear;
+  canvas.onkeydown = (ev) => {
+    if (!view.h?.t.length) return;
+    const { t, step } = view.h, last = t.length - 1, page = Math.max(1, Math.round(t.length / 10));
+    const move = { ArrowLeft: -1, ArrowRight: 1, PageUp: -page, PageDown: page, Home: -t.length, End: t.length }[ev.key];
+    if (move !== undefined) {
+      cur = Math.min(last, cur ?? last);
+      mark = ev.shiftKey ? mark ?? cur : null;
+      cur = Math.min(last, Math.max(0, cur + move));
+      const a = px(mark ?? cur), b = px(cur);
+      pick.hidden = false;
+      pick.style.left = `${Math.min(a, b)}px`;
+      pick.style.width = `${Math.max(1, Math.abs(a - b))}px`;
+      showTip(tip, cur, b);
+    } else if (ev.key === "Enter" && cur !== null) {
+      const [a, b] = [Math.min(last, mark ?? cur), Math.min(last, cur)].sort((x, y) => x - y);
+      const from = Math.floor(t[a]), to = Math.ceil(t[b] + step);
+      if (a !== b && to - from >= 60) setRange(view.range, [from, to]);
+      else zoomAround(t[b]);
+      clear();
+    } else if (ev.key === "Escape") clear();
+    else return;
+    ev.preventDefault();
+  };
 }
 
 function showTip(tip, i, px) {

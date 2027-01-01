@@ -81,6 +81,29 @@ function crumbs(path, roots) {
 
 // ---- list -----------------------------------------------------------------
 
+// The name is a button, so the keys open what a click on the row opens (its
+// click bubbles to the row) and the menu key finds its path.
+function nameButton(td, name) {
+  const b = document.createElement("button");
+  b.className = "btn-quiet name-btn";
+  b.append(...td.childNodes, name);
+  return b;
+}
+
+// A rebuilt list or path drops the focus: put it back where it was, else on
+// the first item.
+function keepFocus() {
+  const old = document.activeElement;
+  if (!old?.closest("#rows, #crumbs, #up")) return () => {};
+  const path = old.closest("#rows [data-path]")?.dataset.path;
+  return () => {
+    if (old.isConnected && !old.disabled) return;
+    const rows = [...$("rows").children];
+    const row = rows.find((tr) => tr.dataset.path === path) ?? rows[0];
+    (row?.querySelector(".name-btn") ?? $("up")).focus();
+  };
+}
+
 const ICON_DIR = '<svg class="dir" viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-8z"/></svg>';
 const ICON_FILE = '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zm-1 7V3.5L18.5 9z"/></svg>';
 const ICON_LOCK = '<svg viewBox="0 0 24 24" aria-label="Unreadable"><path d="M18 8h-1V6A5 5 0 007 6v2H6a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V10a2 2 0 00-2-2zM9 6a3 3 0 016 0v2H9z"/></svg>';
@@ -116,7 +139,7 @@ function renderList(node) {
       if (content instanceof Node) td.append(content);
       else if (cls === "size" || cls === "count") td.textContent = content;
       else td.innerHTML = content;
-      if (cls === "name") td.append(chainName(k));
+      if (cls === "name") td.replaceChildren(nameButton(td, chainName(k)));
       tr.append(td);
     }
     tr.onmousedown = (ev) => { if (ev.detail > 1) ev.preventDefault(); }; // fast clicks must not mark the name
@@ -274,10 +297,12 @@ async function render() {
   if (nr !== renders) return; // a newer render is on its way
   const home = roots.length === 1 ? roots[0] : "";
   if (!list) { if (state.path !== home) go(home); return; }
+  const refocus = keepFocus();
   crumbs(state.path, roots);
   $("up").disabled = state.path === "" || (roots.length === 1 && state.path === roots[0]);
   $("copydir").disabled = $("opendir").disabled = state.path === "";
   renderList(list);
+  refocus();
   const map = await mapped; // the list does not wait for it
   if (nr !== renders) return;
   state.map = map;

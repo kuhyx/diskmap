@@ -27,13 +27,15 @@ td { white-space: nowrap; }
 tr.failed td { background: color-mix(in srgb, var(--danger) 16%, transparent); }
 /* Clicked and opening: a tint, as a filled row is one picked for delete. */
 tr.hit:not([aria-selected="true"]) td { background: color-mix(in srgb, var(--accent) 28%, transparent); }
-td.chk { width: 40px; text-align: center; }
+td.chk { width: 48px; height: 48px; text-align: center; }
 td.size { text-align: right; font-variant-numeric: tabular-nums; width: 110px; }
 td.share { width: 120px; }
 td.share progress { width: 120px; }
 td.name { overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 100%; }
 td.name svg { width: 18px; height: 18px; vertical-align: -3px; margin-right: var(--space-2); fill: var(--text-muted); }
 td.name .dir { fill: var(--accent); }
+.name-btn { display: block; width: 100%; min-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; color: inherit; font: inherit; }
+.name-btn:focus-visible { outline: 2px solid currentcolor; outline-offset: -2px; }
 /* A picked row is filled; what is muted or accent on it would not show. */
 tr[aria-selected="true"] td.name svg { fill: currentcolor; }
 tr[aria-selected="true"] td.count { color: var(--on-fill); }
@@ -67,7 +69,7 @@ dialog.armed #dotrash { display: none; }
 #confirm.shield #elevate { display: inline-flex; }
 #confirm.shield li .owned { display: inline-block; width: 22px; height: 22px; fill: var(--accent); flex: none; margin-left: auto; }
 #confirm.shield .total, #confirm.shield li .sz, #confirm.shield #perm, #confirm.shield #dotrash { display: none; }
-.shake { animation: shake .3s; }
+@media (prefers-reduced-motion: no-preference) { .shake { animation: shake .3s; } }
 @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 
 @media (max-width: 900px) {
