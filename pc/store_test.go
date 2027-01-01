@@ -2,6 +2,8 @@ package pc
 
 import (
 	"math"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -47,6 +49,29 @@ func TestStoreAndHistory(t *testing.T) {
 		if math.Abs(h.Seconds-7200) > 1 {
 			t.Errorf("seconds %v", h.Seconds)
 		}
+	}
+}
+
+func TestAtopLogIsReadOnce(t *testing.T) {
+	s, log := Open(t.TempDir()), filepath.Join(t.TempDir(), "atop_20260102")
+	if err := os.WriteFile(log, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if s.hasAtop(log) {
+		t.Error("read before it was")
+	}
+	if err := s.writeDay(tiers[len(tiers)-1], "2026-01-02", "atop_20260102", []Row{{T: 1, D: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	if !s.hasAtop(log) {
+		t.Error("would read it again")
+	}
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(log, later, later); err != nil {
+		t.Fatal(err)
+	}
+	if s.hasAtop(log) {
+		t.Error("atop wrote more, which is left out")
 	}
 }
 

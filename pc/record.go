@@ -3,7 +3,9 @@ package pc
 import (
 	"context"
 	"os"
+	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -76,12 +78,25 @@ func (s *Store) Import(log func(string)) error {
 		log("netdata: " + err.Error())
 	}
 	share := OwnShare("/proc")
+	// Each log has its own files, so several can be read at once. Each keeps an
+	// atop and a parser busy.
+	var wg sync.WaitGroup
+	free := make(chan struct{}, max(1, runtime.NumCPU()/3))
 	for _, path := range logs {
-		if err := s.ImportAtop(path, until, share); err != nil {
-			log(err.Error())
+		if s.hasAtop(path) {
 			continue
 		}
-		log(path)
+		wg.Add(1)
+		free <- struct{}{}
+		go func() {
+			defer func() { <-free; wg.Done() }()
+			if err := s.ImportAtop(path, until, share); err != nil {
+				log(err.Error())
+				return
+			}
+			log(path)
+		}()
 	}
+	wg.Wait()
 	return nil
 }

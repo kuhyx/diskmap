@@ -53,6 +53,22 @@ func (s *Store) ImportAtop(path string, until int64, share func(name string) flo
 	return nil
 }
 
+// hasAtop tells whether a log was read after atop last wrote to it. The hours
+// are written last, so they stand for the whole import.
+func (s *Store) hasAtop(path string) bool {
+	log, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	done, _ := filepath.Glob(filepath.Join(s.dir, tiers[len(tiers)-1].name, "*-"+filepath.Base(path)+".jsonl.gz"))
+	for _, f := range done {
+		if info, err := os.Stat(f); err != nil || info.ModTime().Before(log.ModTime()) {
+			return false
+		}
+	}
+	return len(done) > 0
+}
+
 func max2(a, b error) error {
 	if a != nil {
 		return a
