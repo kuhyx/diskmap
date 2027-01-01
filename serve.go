@@ -47,19 +47,39 @@ func listen(port int) (net.Listener, string, error) {
 	return ln, "http://" + ln.Addr().String() + "/", nil
 }
 
-func serve(opts scan.Options, port int, browser bool) error {
+func serve(opts scan.Options, port int, browser, watch bool) error {
 	ln, url, err := listen(port)
 	if err != nil {
 		return err
 	}
 	srv := server.New(opts, newToken(), webRoot())
+	if watch {
+		url += "pc.html"
+	}
 	fmt.Println(url)
+	ctx, stop := untilStopped()
+	defer stop()
+	recorded := make(chan struct{})
+	go func() {
+		defer close(recorded)
+		if err := srv.Record(ctx); err != nil {
+			fmt.Fprintln(os.Stderr, "history:", err)
+		}
+	}()
 	if browser {
 		if err := exec.Command("xdg-open", url).Start(); err != nil {
 			fmt.Fprintln(os.Stderr, "open browser:", err)
 		}
 	}
-	return http.Serve(ln, srv.Handler())
+	go func() {
+		<-ctx.Done()
+		<-recorded // the last rows are on disk
+		ln.Close()
+	}()
+	if err := http.Serve(ln, srv.Handler()); ctx.Err() == nil {
+		return err
+	}
+	return nil
 }
 
 // selfTest scans a temp fixture through the real HTTP stack and trashes a

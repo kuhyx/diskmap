@@ -7,6 +7,9 @@ names:
   DNS: DNS maps a name to an IP.
   IP: An IP marks the place of a PC on a network.
   CPU: The CPU runs the code on a PC.
+  RAM: RAM holds what the programs on a PC work with.
+  GPU: The GPU draws the screen of a PC.
+  TCP: TCP carries most of the traffic on a network.
   RSS: RSS counts the RAM that a process holds.
 terms:
   treemap:

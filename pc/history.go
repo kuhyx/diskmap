@@ -80,7 +80,7 @@ func (s *Store) History(from, to int64, points int) *History {
 	// Whole steps of the clock, so a chart that runs on does not flicker.
 	from -= mod(from, step)
 	n := int((to - from + step - 1) / step)
-	h := &History{From: from, To: to, Step: step, S: map[string]Series{}, Top: map[string][]AppSeries{}}
+	h := &History{From: from, To: to, Step: step, S: map[string]Series{}, Cores: []nums{}, Top: map[string][]AppSeries{}}
 	for i := range n {
 		h.T = append(h.T, from+int64(i)*step)
 	}

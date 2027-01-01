@@ -190,9 +190,15 @@ func (r Row) slim(n int) Row {
 			continue
 		}
 		for i := range a {
-			rest[i] += a[i]
+			if i == CPUPeak || i == MemPeak {
+				rest[i] = max(rest[i], a[i]) // not all peak at the same time
+			} else {
+				rest[i] += a[i]
+			}
 		}
 	}
+	rest[CPUPeak] = max(rest[CPUPeak], rest[CPU])
+	rest[MemPeak] = max(rest[MemPeak], rest[Mem])
 	if rest != (App{}) {
 		apps[Rest] = rest.rounded()
 	}

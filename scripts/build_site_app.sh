@@ -7,10 +7,12 @@ out=build/site
 rm -rf "$out"
 mkdir -p "$out"
 cp -r web/. site/{tree,backend}.js site/site.css "$out/"
+rm "$out"/pc* # a web page cannot measure the PC
 python3 - "$out/index.html" <<'PY'
-import pathlib, sys
+import pathlib, re, sys
 page = pathlib.Path(sys.argv[1])
-html = page.read_text()
+html, n = re.subn(r'  <a id="topc".*?</a>\n', "", page.read_text(), flags=re.S)
+assert n == 1, "the link to the PC page"
 app = '<script type="module" src="app.js"></script>'
 for old, new in (
     ("{{TOKEN}}", "site"),

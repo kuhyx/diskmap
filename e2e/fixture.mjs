@@ -15,11 +15,12 @@ export function makeFixture(stamp) {
   // One subfolder holds over 95%: shown as "media / 2026 / 12".
   mk("media/2026/12/film.mkv", 300); mk("media/2026/12/clip.mkv", 100); mk("media/old.txt", 4);
   const photos = `photos-${stamp}`;
-  mk(`${photos}/x.jpg`, 900); mk(`${photos}/y.jpg`, 700); mk(`${photos}/z.png`, 300);
+  mk(`${photos}/x.jpg`, 3000); mk(`${photos}/y.jpg`, 700); mk(`${photos}/z.png`, 300);
   mk(`trash-me-${stamp}.bin`, 600); mk(`perm-me-${stamp}.bin`, 500);
   mk("locked/stuck.bin", 400); mk("locked/pkgfile.bin", 50); mk(`ok-${stamp}.bin`, 200); mk(`vanish-${stamp}.bin`, 100);
-  // Enough entries that no disk can shred them within one request.
-  for (let d = 0; d < 40; d++) {
+  // Enough entries that no disk can shred them within one request, but their
+  // folders stay smaller than the photos, which the size checks count on.
+  for (let d = 0; d < 160; d++) {
     const dir = path.join(root, "many", String(d));
     fs.mkdirSync(dir, { recursive: true });
     for (let f = 0; f < 1000; f++) fs.writeFileSync(path.join(dir, String(f)), "");

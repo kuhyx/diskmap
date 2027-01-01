@@ -7,6 +7,8 @@ That file scans your disks with lots of threads at once.
 Then it serves a web UI on `127.0.0.1`.
 The UI lists the folders and files that take the most space.
 It also draws a treemap.
+One more page tracks the CPU, RAM, GPU, network, and heat of your PC.
+It shows the past too.
 It deletes the paths you pick.
 By default it moves them to the Trash.
 
@@ -57,6 +59,9 @@ You stop it with `Ctrl-C`.
 - That flag also moves a `temp` file to the Trash.
 - On a fail, `--selftest` gives an exit code that is not `0`.
 - The tool leaves `--selftest` off by default.
+- `--pc` starts the page that tracks your PC.
+- `--record` keeps the past of your PC and shows no page.
+- `--import` reads the past from `netdata` and `atop`, and then exits.
 
 ## The UI shows these parts
 
@@ -126,6 +131,46 @@ You stop it with `Ctrl-C`.
   - The tool then leaves all files as is.
   - The tool runs no other code as root.
   - It never calls `sudo` when a step fails.
+
+## The PC page shows what your PC does
+
+`diskmap --pc` starts a page that tracks your PC.
+The disk map has a link to the same page.
+
+- The list on the left shows the CPU, RAM, GPU, network, disk, and heat.
+- Each row shows the use now and a small chart.
+- The big chart shows which programs used that part, and when.
+- The buttons set the time of the chart, from `10 min` to `1 year`.
+- The chart shows more when you point at it.
+- A drag on the chart shows a part of that time.
+- The table shows how much each program used in that time.
+- You click the top of the table to sort it.
+- The CPU page shows the load and heat of the CPU.
+- The heat page shows how hot each part gets.
+- The last row lists each process, and the `Find` box finds one.
+
+The tool checks your PC each 5 seconds and keeps the past.
+It needs no root for that.
+It keeps the last 2 days in steps of 10 seconds.
+It keeps each hour for good.
+It saves the past in `~/.local/state/diskmap/history`.
+
+```sh
+scripts/install_recorder.sh
+diskmap --import
+```
+
+The script keeps the past each time you use the PC.
+The `--import` flag reads the past that `netdata` and `atop` kept.
+`netdata` puts programs in groups, so old days may show a group, like `desktop`.
+
+The tool does not know some things:
+
+- `nouveau` hides the load of the GPU.
+- It also hides how much of the GPU each program takes.
+- So the `Open` list shows which programs hold the GPU.
+- The tool finds the program just for the `TCP` data of your user.
+- It lists the rest as `Unknown`.
 
 ## The tool moves files to the Trash or wipes them
 
@@ -214,5 +259,6 @@ Files changed between the two runs, and that gave the gap of `0.014 %`.
 ```sh
 scripts/check.sh                         # this runs the checks: `gofmt`, `vet`, `go test -race`, and `selftest`
 go build -o /tmp/diskmap . && node e2e/e2e.mjs /tmp/diskmap shots/   # this tests the UI from end to end in `headless` `chromium`
+node e2e/pc.mjs /tmp/diskmap shots/        # this tests the PC page in the same way
 scripts/pkexec_check.sh                  # this tests a real `pkexec` root delete in a `docker` box
 ```

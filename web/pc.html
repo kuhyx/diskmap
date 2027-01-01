@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>diskmap: this PC</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components-controls.css">
+<link rel="stylesheet" href="components-content.css">
+<link rel="stylesheet" href="components-surfaces.css">
+<link rel="stylesheet" href="pc.css">
+<script>window.DISKMAP_TOKEN = "{{TOKEN}}";</script>
+<script type="module" src="tips.js"></script>
+<script type="module" src="pc.js"></script>
+<script type="module" src="vendor/kuhy-credit/kuhy-credit.js"></script>
+</head>
+<body>
+<main>
+  <div id="side">
+    <nav id="parts" aria-label="Parts of the PC"></nav>
+    <div id="tools">
+      <a id="tomap" class="icon-btn" href="./" aria-label="What fills the disks" data-tip="Disks">
+        <svg viewBox="0 0 24 24"><path d="M3 3h10v18H3zm12 0h6v8h-6zm0 10h6v8h-6z"/></svg>
+      </a>
+      <kuhy-credit placement="below"></kuhy-credit>
+    </div>
+  </div>
+  <div id="body">
+    <section id="past" aria-label="Over time">
+      <div id="legend"></div>
+      <div id="plot">
+        <canvas id="chart" role="img" aria-label="Use over time, by program"></canvas>
+        <div id="pick" hidden></div>
+        <div id="tip" class="tooltip" role="tooltip" hidden></div>
+      </div>
+      <div id="when">
+        <div id="ranges" class="segmented" role="group" aria-label="Time shown"></div>
+        <button id="back" class="icon-btn" aria-label="Back to now" data-tip="Now" hidden>
+          <svg viewBox="0 0 24 24"><path d="M5 5v14l10-7zm11 0h3v14h-3z"/></svg>
+        </button>
+        <span id="span"></span>
+      </div>
+    </section>
+    <section id="who" aria-label="Programs">
+      <input id="find" type="search" placeholder="Find" aria-label="Find a process" hidden>
+      <div id="scroll"><table class="sticky-head"><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+    </section>
+    <section id="more" aria-label="Details">
+      <dl id="facts"></dl>
+      <div id="legend2"></div>
+      <canvas id="detail" role="img" aria-label="More about this part over time"></canvas>
+      <p id="note"></p>
+    </section>
+  </div>
+</main>
+</body>
+</html>

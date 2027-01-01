@@ -53,11 +53,14 @@ func TestStoreAndHistory(t *testing.T) {
 func TestSlimKeepsTheSum(t *testing.T) {
 	apps := map[string]App{}
 	for i := range 200 {
-		apps[string(rune('a'+i%26))+string(rune('a'+i/26))] = App{CPU: float64(i) / 100}
+		apps[string(rune('a'+i%26))+string(rune('a'+i/26))] = App{CPU: float64(i) / 100, CPUPeak: 3}
 	}
 	r := Row{D: 1, A: apps}.slim(5)
 	if got := sum(r.A, CPU); math.Abs(got-199) > 0.01 || len(r.A) != 6 {
 		t.Errorf("sum %v of %d", got, len(r.A))
+	}
+	if rest := r.A[Rest]; rest[CPUPeak] != rest[CPU] {
+		t.Errorf("peaks of different times add up to %v, mean %v", rest[CPUPeak], rest[CPU])
 	}
 }
 

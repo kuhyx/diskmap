@@ -50,7 +50,7 @@ try {
   const sizes = await evalJS(`[...document.querySelectorAll('#rows tr[data-path]')].map(r => r.querySelector('.size').textContent)`);
   const paths = await rowPaths();
   const bars = await evalJS(`[...document.querySelectorAll('#rows td.share progress')].map(d => [d.value, d.getBoundingClientRect().width])`);
-  check("C4 size bars proportional", bars[0][1] > 100 && Math.abs(bars[1][0] / bars[0][0] - 1949696 / 7892992) < 0.05, JSON.stringify(bars));
+  check("C4 size bars proportional", bars[0][1] > 100 && Math.abs(bars[1][0] / bars[0][0] - 4100096 / 7892992) < 0.05, JSON.stringify(bars));
   check("C4 list biggest first", paths[0] === path.join(root, "videos") && paths[1] === path.join(root, photos), JSON.stringify(sizes));
 
   await evalJS(`document.querySelector('#rows tr[data-path="${path.join(root, "videos")}"]').click(), true`);
@@ -90,7 +90,7 @@ try {
   const sel = (p) => evalJS(`document.querySelector('#rows tr[data-path="${p}"] input').click(), true`);
   await sel(tName); await sel(path.join(root, photos));
   const selInfo = await evalJS(`[document.getElementById('sel').hidden, document.getElementById('selcount').textContent, document.getElementById('selsize').textContent]`);
-  check("C7 selection shows total and delete button", !selInfo[0] && selInfo[1] === "2" && /^2\.\d+ MiB$/.test(selInfo[2]), JSON.stringify(selInfo));
+  check("C7 selection shows total and delete button", !selInfo[0] && selInfo[1] === "2" && /^4\.\d+ MiB$/.test(selInfo[2]), JSON.stringify(selInfo));
   await shot("c7-selection");
   await clickSel("#del");
   const listed = await evalJS(`[document.getElementById('confirm').open, document.querySelectorAll('#clist li').length, document.getElementById('ctotal').textContent]`);
@@ -159,7 +159,7 @@ try {
   check("C12 big shred: progress shown until the disk is done", big.shown < 200 && big.values.length > 0 && rising && !exists(many),
     JSON.stringify({ shown: big.shown, end: big.end, steps: new Set(big.values).size, text: big.text }));
 
-  check("C12 big shred: file and byte totals drop", ...await drops(was, 40000));
+  check("C12 big shred: file and byte totals drop", ...await drops(was, 160000));
 
   await shieldChecks(fixture, page, { sel, check, exists });
 

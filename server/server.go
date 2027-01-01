@@ -5,7 +5,7 @@
 // token in X-Token (a custom header also forces a CORS preflight, which is
 // never answered); /api/delete also rejects a foreign Origin and any path
 // that is a scan root, outside the roots, or not in the scanned tree;
-// /api/open opens only what is in the scanned tree.
+// /api/open opens only what is in the scanned tree. /api/pc/* only reads.
 package server
 
 import (
@@ -19,12 +19,16 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/kuhyx/diskmap/pc"
 	"github.com/kuhyx/diskmap/scan"
 )
 
 // Server serves one scan.
 type Server struct {
-	scanner *scan.Scanner
+	// scanner starts the scan on its first call: a page that only watches the
+	// PC needs none.
+	scanner func() *scan.Scanner
+	pc      *pcWatch
 	token   string
 	web     fs.FS
 	// elevate deletes one resolved path as root; owner reports pacman
@@ -38,35 +42,40 @@ type Server struct {
 	lastJob atomic.Int64
 }
 
-// New starts scanning in the background and returns the server.
+// New returns the server. The scan starts when something first asks for it.
 func New(opts scan.Options, token string, web fs.FS) *Server {
 	return &Server{
-		scanner: scan.Start(opts), token: token, web: web,
+		scanner: sync.OnceValue(func() *scan.Scanner { return scan.Start(opts) }),
+		pc:      &pcWatch{store: pc.Open(pc.DefaultDir())},
+		token:   token, web: web,
 		elevate: pkexecElevator(defaultPkexec()), owner: pacmanOwned,
 		open: xdgOpener(),
 	}
 }
 
 // Wait blocks until the scan has finished.
-func (s *Server) Wait() { s.scanner.Wait() }
+func (s *Server) Wait() { s.scanner().Wait() }
 
 func (s *Server) tree() *scan.Tree {
-	if !s.scanner.Progress().Done {
+	if !s.scanner().Progress().Done {
 		return nil
 	}
-	return s.scanner.Wait()
+	return s.scanner().Wait()
 }
 
 // Handler returns the HTTP handler.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", s.index)
+	mux.HandleFunc("GET /{$}", s.page("index.html"))
+	mux.HandleFunc("GET /pc.html", s.page("pc.html"))
 	mux.Handle("GET /", http.FileServerFS(s.web))
 	mux.HandleFunc("GET /api/progress", s.api(s.progress))
 	mux.HandleFunc("GET /api/tree", s.api(s.treeHandler))
 	mux.HandleFunc("POST /api/delete", s.api(s.deleteHandler))
 	mux.HandleFunc("POST /api/open", s.api(s.openHandler))
 	mux.HandleFunc("GET /api/job", s.api(s.jobHandler))
+	mux.HandleFunc("GET /api/pc/live", s.api(s.pcLive))
+	mux.HandleFunc("GET /api/pc/history", s.api(s.pcHistory))
 	return s.guard(mux)
 }
 
@@ -104,14 +113,17 @@ func (s *Server) api(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func (s *Server) index(w http.ResponseWriter, _ *http.Request) {
-	b, err := fs.ReadFile(s.web, "index.html")
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+// page serves an HTML file with the token of this run in it.
+func (s *Server) page(name string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		b, err := fs.ReadFile(s.web, name)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(strings.ReplaceAll(string(b), "{{TOKEN}}", s.token)))
 	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write([]byte(strings.ReplaceAll(string(b), "{{TOKEN}}", s.token)))
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
@@ -120,7 +132,7 @@ func writeJSON(w http.ResponseWriter, v any) {
 }
 
 func (s *Server) progress(w http.ResponseWriter, _ *http.Request) {
-	p := s.scanner.Progress()
+	p := s.scanner().Progress()
 	out := map[string]any{"open": s.open != nil}
 	if t := s.tree(); t != nil {
 		p.Files, p.Bytes = t.Totals() // these follow deletes

@@ -31,6 +31,7 @@ func newServer(t *testing.T) (*Server, string) {
 	}
 	web := fstest.MapFS{
 		"index.html":                        {Data: []byte("<html>{{TOKEN}}</html>")},
+		"pc.html":                           {Data: []byte("<html>{{TOKEN}}</html>")},
 		"vendor/kuhy-credit/kuhy-credit.js": {Data: []byte("export {}")},
 	}
 	s := New(scan.Options{Roots: []string{root}}, tok, web)

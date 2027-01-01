@@ -75,4 +75,4 @@ dialog.armed #dotrash { display: none; }
   #side { border-right: 0; border-bottom: 1px solid var(--border); }
   td.count, td.share { display: none; }
 }
-button svg { fill: currentcolor; }
+button svg, a svg { fill: currentcolor; }

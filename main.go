@@ -27,6 +27,9 @@ func main() {
 	scanOnly := flag.Bool("scan-only", false, "scan, print stats as JSON and exit (benchmarking)")
 	top := flag.Int("top", 0, "with --scan-only: also print the N biggest entries of each root")
 	selftest := flag.Bool("selftest", false, "run a self-check on a temp fixture and exit non-zero on failure")
+	watch := flag.Bool("pc", false, "open the page that tracks the PC: CPU, RAM, GPU, network, disks, heat")
+	record := flag.Bool("record", false, "write the PC's history until stopped, without a page")
+	imports := flag.Bool("import", false, "fill the history from before the recorder from netdata and atop, then exit")
 	flag.Parse()
 	if len(roots) == 0 {
 		roots = rootList{"/", "/home"}
@@ -37,6 +40,13 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Println("selftest ok")
+		return
+	}
+	if *record || *imports {
+		if err := history(*record); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		return
 	}
 	opts := scan.Options{Roots: roots, Cross: *cross}
@@ -60,7 +70,7 @@ func main() {
 		_ = enc.Encode(out)
 		return
 	}
-	if err := serve(opts, *port, !*noBrowser); err != nil {
+	if err := serve(opts, *port, !*noBrowser, *watch); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
