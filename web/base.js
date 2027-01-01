@@ -26,4 +26,25 @@ export function fmtBytes(n) {
   while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
   return `${n.toFixed(i === 0 ? 0 : n < 10 ? 2 : 1)} ${u[i]}`;
 }
+// What the abbreviations on the pages mean (WCAG 3.1.4).
+export const LONG = {
+  CPU: "Processor", RAM: "Memory", GPU: "Graphics processor",
+  PID: "Process number", SSD: "Solid-state drive",
+};
+
+// spell makes a control or head named by an abbreviation tell its long form:
+// in the bubble, and after the name to a screen reader.
+export function spell(control, name) {
+  const long = LONG[name.textContent];
+  if (!long) return;
+  control.dataset.tip = long;
+  const said = document.createElement("span");
+  said.className = "unseen";
+  said.textContent = `, the ${long.toLowerCase()}`;
+  name.append(said);
+}
+
+// longName writes the long form out, for a name that has no control to ask.
+export const longName = (name) => (name === "SSD" ? `SSD (${LONG.SSD.toLowerCase()})` : name);
+
 export const fmtNum = (n) => n.toLocaleString();

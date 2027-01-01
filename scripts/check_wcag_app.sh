@@ -1,7 +1,8 @@
 #!/bin/bash
 # The pages the program itself serves (the disk map and the PC page) hold WCAG
 # 2.2 AAA. It builds the program, starts it on an empty folder with a history of
-# its own, and hands the address to the shared gate.
+# its own, and hands the address to the shared gate. The browser version of the
+# map page is built and measured too.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -22,4 +23,9 @@ for _ in $(seq 50); do
     kill -0 "$server"
     sleep 0.2
 done
-"${UTILS_ROOT:-$HOME/src/utils}/scripts/check_wcag.sh" --url "http://127.0.0.1:$PORT" --pages /,/pc.html
+gate="${UTILS_ROOT:-$HOME/src/utils}/scripts/check_wcag.sh"
+"$gate" --url "http://127.0.0.1:$PORT" --pages /,/pc.html
+# What no shared tool measures: each abbreviation tells its long form (3.1.4).
+uv run -q --with playwright python scripts/check_abbr.py "http://127.0.0.1:$PORT"
+# The browser version, built as [site_app] of repo-contract.toml says.
+"$gate" --repo .

@@ -4,6 +4,8 @@ html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font: var(--text-body)/1.4 var(--font-sans); }
 main { height: 100%; display: grid; grid-template-columns: 320px minmax(0, 1fr); }
 svg { fill: currentcolor; }
+/* Said by a screen reader, not drawn. */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 #side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); }
 #parts { flex: 1; min-height: 0; overflow: auto; padding: var(--space-2); display: flex; flex-direction: column; gap: var(--space-1); }

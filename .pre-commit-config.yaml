@@ -19,8 +19,8 @@ repos:
         files: '^(web/|site/|src/[^/]+/web/|scripts/build_site_app\.sh$|repo-contract\.toml$)'
 
       - id: wcag-app
-        name: the app pages (WCAG 2.2 AAA)
+        name: the app pages and the browser version (WCAG 2.2 AAA)
         entry: scripts/check_wcag_app.sh
         language: system
         pass_filenames: false
-        files: '^(web/|scripts/check_wcag_app\.sh$)'
+        files: '^(web/|site/|repo-contract\.toml$|scripts/(build_site_app\.sh|check_wcag_app\.sh|check_abbr\.py)$)'

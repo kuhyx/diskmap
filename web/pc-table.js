@@ -1,6 +1,6 @@
 // The tables of the PC page: programs over the time shown, sensors, processes.
 
-import { $ } from "./base.js";
+import { $, longName, spell } from "./base.js";
 import { bytes, percent, programName, rate } from "./pc-parts.js";
 
 const order = {}; // part -> [column, direction]
@@ -18,6 +18,7 @@ function table(part, heads, rows, first, again) {
   const tr = document.createElement("tr");
   heads.forEach((label, i) => {
     const b = cell("button", label), th = cell("th", b);
+    spell(b, b);
     if (i === by) th.setAttribute("aria-sort", dir < 0 ? "descending" : "ascending");
     b.onclick = () => { order[part] = [i, i === by ? -dir : i === 0 ? 1 : -1]; again(); };
     tr.append(th);
@@ -60,7 +61,7 @@ export function sensors(h, s, bands, again) {
     const known = mean.filter((v) => v !== null), avg = known.reduce((a, b) => a + b, 0) / known.length;
     const top = peak.reduce((m, v) => Math.max(m, v ?? 0), 0);
     const show = (v) => `${Math.round(v)} °C`;
-    return { color: color.get(name), cells: [[name, name], [s[k] ?? 0, s[k] ? show(s[k]) : ""], [avg, show(avg)], [top, show(top)]] };
+    return { color: color.get(name), cells: [[name, longName(name)], [s[k] ?? 0, s[k] ? show(s[k]) : ""], [avg, show(avg)], [top, show(top)]] };
   });
   table("heat", ["Sensor", "Now", "Mean", "Peak"], rows, [3, -1], again);
 }

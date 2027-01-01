@@ -1,6 +1,6 @@
 // The PC page: which part and which time are shown, and when to ask again.
 
-import { $, TOKEN, api } from "./base.js";
+import { $, TOKEN, api, longName, spell } from "./base.js";
 import { drawCores, drawLines, drawSpark, drawStack, PAD, timeAt } from "./pc-chart.js";
 import { PARTS } from "./pc-parts.js";
 import { processes, programs, sensors } from "./pc-table.js";
@@ -49,7 +49,7 @@ function legend(el, list) {
     const s = document.createElement("span"), dot = document.createElement("span");
     dot.className = "dot";
     dot.style.setProperty("--tone", `var(${b.color})`);
-    s.append(dot, b.name);
+    s.append(dot, longName(b.name));
     return s;
   }));
 }
@@ -133,6 +133,7 @@ function build() {
     b.dataset.part = key;
     b.innerHTML = '<span class="what"><span class="name"></span><small class="now"></small></span><canvas aria-hidden="true"></canvas>';
     b.querySelector(".name").textContent = part.name;
+    spell(b, b.querySelector(".name"));
     b.onclick = () => show(key);
     $("parts").append(b);
   }
